@@ -84,6 +84,11 @@ try {
     $dom | ConvertTo-Json -Depth 8 | Set-Content C:\TestExport\renderer.json -Encoding UTF8
     if ($dom.text.Length -lt 80 -or $dom.url -notlike 'file:*' -or $dom.apiKeys.Count -lt 1) { throw 'Renderer is blank, not packaged, or preload API is unavailable.' }
     $result.checks += 'packaged-renderer-and-preload-loaded'
+    if ($recipe.app -eq '006_Sequence_Visualizer') {
+        $compare = Evaluate '(async()=>{const sequence="ACGT".repeat(30);const qv=Array(120).fill(35);const ploc=qv.map((_,i)=>2+4*i);const channels=Object.fromEntries([..."ACGT"].map((b,k)=>[b,Array.from({length:485},(_,i)=>Math.round(60+60*Math.cos((i-4*k)*Math.PI/8)))]));const traces=["Smoke A","Smoke B"].map(name=>({name,sequence,qv,ploc,channels}));const file=new File([JSON.stringify({format:"peak-tracer-review-v1",traces})],"test.review.json");const transfer=new DataTransfer();transfer.items.add(file);const input=document.querySelector("input[type=file]");input.files=transfer.files;input.dispatchEvent(new Event("change"));for(let i=0;i<50;i++){if(document.querySelectorAll("#reference option").length===2)break;await new Promise(r=>setTimeout(r,100));}return {reads:document.querySelectorAll("#reference option").length,plots:document.querySelectorAll("canvas").length};})()'
+        if ($compare.reads -ne 2 -or $compare.plots -lt 2) {throw 'Packaged visualizer failed to open and render the two-read fixture.'}
+        $result.checks += 'review-file-open-and-aligned-panels'
+    }
     if ($recipe.app -eq '001_FileSync') {
         $dataPath = Evaluate 'window.api.app.userDataPath()'
         $expectedData = if ($folderMode) {'C:\Relocated app with spaces\data'} else {'C:\Smoke\data'}

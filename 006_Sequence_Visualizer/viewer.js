@@ -1,6 +1,6 @@
 const el = id => document.getElementById(id);
 const inks = {A:'#00835f', C:'#245fba', G:'#282e37', T:'#ce394b'};
-const palette = ['#be303b','#165993','#0e7857','#895390','#b25a0a'];
+const palette = ['#242528','#0072b2','#a3428e','#00815f','#cd4c00'];
 let reads = [], visualOrder = [], ordered = [], cols = [];
 let charts = new Map(), selected = new Set(), dragged = null, loadId = 0;
 function bundle(t){
@@ -67,6 +67,7 @@ function moveRead(from, to) {
   visualOrder.splice(destination,0,from);
   el('panels').replaceChildren(...visualOrder.map(read => charts.get(read).parentNode));
   overlayOptions();
+  metrics();
 }
 function makePanel(read) {
   const card = document.createElement('section'), head = document.createElement('div');
@@ -144,31 +145,72 @@ function overlayOptions() {
 }
 function render() {
   for (const id of ['controls','key','overlay']) el(id).classList.toggle('hidden',!reads.length);
+  el('clear').hidden = !reads.length;
   el('add').hidden = !reads.length || reads.length >= 5;
   charts = new Map();
   el('panels').replaceChildren(...visualOrder.map(makePanel));
   el('status').textContent = reads.length
     ? reads.length+' traces loaded. Open comparison replaces these reads.'
-    : 'Open two to five AB1 files, or a Peak Tracer review bundle. Files stay in this browser.';
+    : 'Open one to five AB1 files, or a Peak Tracer review bundle.';
   overlayOptions(); metrics(); draw();
 }
-function metrics(){
-  const lines=[];
-  if(cols.length && el('aligned').checked){
-    const last=Math.min(1000,ordered[0].seq.length);
-    const lo=cols.findIndex(c=>c[0]===99),hi=cols.findIndex(c=>c[0]===last-1);
-    if(lo>=0)for(let j=1;j<ordered.length;j++){
-      let match=0,sub=0,ins=0,del=0,amb=0;
-      for(const c of cols.slice(lo,hi+1)){
-        const a=ordered[0].seq[c[0]],b=ordered[j].seq[c[j]];
-        if(!a&&!b)continue;
-        if(!a)ins++;else if(!b)del++;else if(!'ACGT'.includes(a)||!'ACGT'.includes(b))amb++;else if(a===b)match++;else sub++;
-      }
-      const total=match+sub+ins+del+amb;
-      lines.push(ordered[j].name+' · bp 100–'+last+' · '+(100*match/total).toFixed(2)+'% agreement · '+match+' matches, '+sub+' substitutions, '+ins+' insertions, '+del+' deletions, '+amb+' ambiguous');
+function dataRow(values) {
+  const row = document.createElement('tr');
+  values.forEach((value, index) => {
+    const cell = document.createElement(index ? 'td' : 'th');
+    if (!index) cell.scope = 'row';
+    cell.textContent = value;
+    row.append(cell);
+  });
+  return row;
+}
+
+function metrics() {
+  const qualityRows = visualOrder.map(read => {
+    const bins = [0, 0, 0, 0, 0];
+    for (let i = 0; i < read.seq.length; i++) {
+      const q = read.q[i];
+      bins[!Number.isFinite(q) ? 4 : q < 10 ? 0 : q < 20 ? 1 : q < 30 ? 2 : 3]++;
     }
+    return dataRow([read.name, ...bins]);
+  });
+  el('quality').tBodies[0].replaceChildren(...qualityRows);
+  const target = el('metrics');
+  target.replaceChildren();
+  if (!cols.length || !el('aligned').checked || ordered.length < 2) return;
+  const last = Math.min(1000, ordered[0].seq.length);
+  const lo = cols.findIndex(c => c[0] === 99);
+  const hi = cols.findIndex(c => c[0] === last - 1);
+  if (lo < 0 || hi < lo) return;
+  const heading = document.createElement('h3');
+  heading.textContent = 'Base agreement with ' + ordered[0].name + ' · bp 100–' + last;
+  const wrap = document.createElement('div');
+  wrap.className = 'table-scroll';
+  const table = document.createElement('table');
+  const head = table.createTHead().insertRow();
+  for (const text of ['Read', 'Agreement', 'Matches', 'Substitutions', 'Insertions', 'Deletions', 'Ambiguous']) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = text;
+    head.append(th);
   }
-  el('metrics').textContent=lines.join('\n');
+  const body = table.createTBody();
+  for (let j = 1; j < ordered.length; j++) {
+    let match = 0, sub = 0, ins = 0, del = 0, amb = 0;
+    for (let i = lo; i <= hi; i++) {
+      const c = cols[i], a = ordered[0].seq[c[0]], b = ordered[j].seq[c[j]];
+      if (!a && !b) continue;
+      if (!a) ins++;
+      else if (!b) del++;
+      else if (!'ACGT'.includes(a) || !'ACGT'.includes(b)) amb++;
+      else if (a === b) match++;
+      else sub++;
+    }
+    const total = match + sub + ins + del + amb;
+    body.append(dataRow([ordered[j].name, (100 * match / total).toFixed(2) + '%', match, sub, ins, del, amb]));
+  }
+  wrap.append(table);
+  target.append(heading, wrap);
 }
 function visibleTrace(read,index,start,end,step) {
   const cells = [];
@@ -197,7 +239,7 @@ function context(canvas,width) {
 function wave(ctx,trace,step,peak,color) {
   const {read,cells} = trace;
   for (const [base,ink] of Object.entries(inks)) {
-    ctx.beginPath(); ctx.strokeStyle = color || ink; ctx.lineWidth = color ? 1.4 : 1.6;
+    ctx.beginPath(); ctx.strokeStyle = color || ink; ctx.lineWidth = color ? 2.3 : 1.6;
     for (const cell of cells) {
       if (!cell) continue;
       const {x,lo,hi,center} = cell, signal = read.channels[base];
@@ -223,6 +265,7 @@ function draw() {
   const visible = Math.max(1,Math.floor(width/step)), slider = el('scroll');
   slider.max = Math.max(0,cols.length-visible);
   const start = Number(slider.value), end = Math.min(cols.length,start+visible);
+  slider.style.setProperty('--progress', (Number(slider.max) ? 100 * start / Number(slider.max) : 0) + '%');
   const refs = cols.slice(start,end).map(c=>c[0]).filter(x=>x>=0);
   el('range').textContent = 'Columns '+(start+1)+'–'+end+' of '+cols.length+
     (refs.length ? ' · reference bp '+(refs[0]+1)+'–'+(refs.at(-1)+1) : ' · insertion');
@@ -251,7 +294,7 @@ function draw() {
     : 'Select reads to compare their peak shapes and intensities.';
   if (layers.length) {
     const ctx = context(canvas,width);
-    ctx.globalAlpha = 0.7;
+    ctx.globalAlpha = 0.88;
     for (const trace of layers) wave(ctx,trace,step,max,palette[reads.indexOf(trace.read)]);
   }
 }
@@ -267,6 +310,8 @@ el('aligned').onchange = realign;
 el('reference').onchange = realign;
 el('zoom').onchange = draw;
 el('scroll').oninput = draw;
+el('start').onclick = () => { el('scroll').value = 0; draw(); };
+el('end').onclick = () => { el('scroll').value = el('scroll').max; draw(); };
 el('go').onclick = () => {
   if (!cols.length) return;
   const k=Math.max(1,Math.min(ordered[0].seq.length,Number(el('jump').value)||1))-1;
@@ -281,3 +326,5 @@ function pan(event) {
 }
 for (const id of ['panels','overlay']) el(id).addEventListener('wheel',pan,{passive:false});
 window.addEventListener('resize',draw);
+
+

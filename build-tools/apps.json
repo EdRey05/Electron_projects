@@ -73,5 +73,13 @@
       "openpyxl"
     ],
     "tesseract": false
+  },
+  {
+    "id": "006_Sequence_Visualizer",
+    "python": false,
+    "checks": ["build"],
+    "exclude": [],
+    "pythonImports": [],
+    "tesseract": false
   }
 ]

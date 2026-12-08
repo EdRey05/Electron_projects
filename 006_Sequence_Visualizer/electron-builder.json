@@ -1,0 +1,7 @@
+{
+  "extends": "../build-tools/electron-builder.base.cjs",
+  "appId": "com.edrey05.sequencevisualizer",
+  "productName": "Sequence Visualizer",
+  "files": ["index.html","core.js","viewer.js","viewer.css","electron/**/*","package.json"],
+  "extraResources": [{"from":"../build-tools/runtime.cjs","to":"build-common/runtime.cjs"}]
+}

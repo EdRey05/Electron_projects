@@ -1,3 +1,7 @@
+## 006 · Sequence Visualizer
+
+Compare up to five local Sanger chromatograms on a synchronized base axis. Inspect stored quality values and overlay selected reads on a shared intensity scale. Open the HTML directly or use the portable Windows application. [Usage and build instructions](006_Sequence_Visualizer/README.md).
+
 ## 005 · KM Plotter
 
 <details markdown="1">

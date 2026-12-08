@@ -1,0 +1,19 @@
+{
+  "name": "sequence-visualizer",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Offline Sanger chromatogram comparison and aligned read overlay",
+  "author": "EdRey05",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "node --check core.js && node --check viewer.js",
+    "validate": "node ../build-tools/validate.cjs && npm run build",
+    "package:portable": "npm run build && electron-builder --config electron-builder.json --win portable --x64 --publish never",
+    "package:folder": "npm run build && electron-builder --config electron-builder.json --win dir --x64 --publish never",
+    "test:packaged": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ../build-tools/Test-Packaged.ps1 -App 006_Sequence_Visualizer"
+  },
+  "devDependencies": {"electron":"33.4.11","electron-builder":"25.1.8"},
+  "engines": {"node":"22.22.0"},
+  "packageManager": "npm@10.9.4"
+}
