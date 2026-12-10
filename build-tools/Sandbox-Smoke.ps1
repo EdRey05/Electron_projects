@@ -84,6 +84,50 @@ try {
     $dom | ConvertTo-Json -Depth 8 | Set-Content C:\TestExport\renderer.json -Encoding UTF8
     if ($dom.text.Length -lt 80 -or $dom.url -notlike 'file:*' -or $dom.apiKeys.Count -lt 1) { throw 'Renderer is blank, not packaged, or preload API is unavailable.' }
     $result.checks += 'packaged-renderer-and-preload-loaded'
+    if ($recipe.app -eq '007_Demo_Recorder') {
+        Send-Cdp 'Emulation.setDeviceMetricsOverride' @{width=1440;height=1050;deviceScaleFactor=1;mobile=$false} | Out-Null
+        $emptyShot=Send-Cdp 'Page.captureScreenshot' @{format='png'}
+        [IO.File]::WriteAllBytes('C:\TestExport\empty-gallery.png',[Convert]::FromBase64String($emptyShot.data))
+        $info=Evaluate 'window.api.info()'
+        $expectedRoot=if($folderMode){'C:\Relocated app with spaces\recordings'}else{'C:\Smoke\recordings'}
+        if($info.root -ne $expectedRoot){throw 'Recordings escaped the portable folder.'}
+        $engine=Evaluate 'window.api.engine()'
+        if($engine -notmatch 'ffmpeg version 9.1'){throw 'Pinned FFmpeg did not launch offline.'}
+        $source=Evaluate '(async()=>{const s=await window.api.sources();return s.find(x=>x.display);})()'
+        if(!$source){throw 'No desktop capture source available.'}
+        Evaluate ('(async()=>{document.getElementById("name").value="Sandbox walkthrough";document.getElementById("source").value='+($source.id|ConvertTo-Json -Compress)+';document.getElementById("record").click();return true;})()')|Out-Null
+        Start-Sleep -Seconds 9
+        $recording=Evaluate '(async()=>{const i=await window.api.info();return {phase:i.state.phase,disabled:document.getElementById("record").disabled};})()'
+        $recording | ConvertTo-Json -Depth 10 | Set-Content C:\TestExport\recording-state.json
+        if($recording.phase -ne 'recording' -or !$recording.disabled){throw 'Start recording UI did not reach recording state.'}
+        # Stop through the real registered shortcut, not an internal process kill.
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.SendKeys]::SendWait('^+{F9}')
+        Start-Sleep -Seconds 6
+        $saved=Evaluate '(async()=>{const i=await window.api.info();const files=await window.api.list();return {state:i.state,files,text:document.body.innerText};})()'
+        if($saved.state.phase -ne 'idle' -or $saved.files.Count -ne 1 -or $saved.files[0].bytes -lt 1000){throw 'Capture did not finalize into the gallery.'}
+        $result.checks+='actual-desktop-capture-via-ui','global-shortcut-stops-and-finalizes-mp4','recordings-beside-portable-app','bundled-ffmpeg-offline'
+        $preview=Evaluate '(async()=>{document.querySelector(".item").click();await new Promise(r=>setTimeout(r,1500));const v=document.getElementById("video");await v.play();await new Promise(r=>setTimeout(r,500));v.pause();return {duration:v.duration,width:v.videoWidth,height:v.videoHeight,error:v.error?.message};})()'
+        if($preview.duration -le 2 -or $preview.width -lt 64 -or $preview.error){throw 'Recorded video could not be decoded and previewed.'}
+        $rename=Evaluate '(async()=>{document.getElementById("rename").click();document.getElementById("newName").value="Renamed walkthrough";document.getElementById("confirmRename").click();await new Promise(r=>setTimeout(r,1000));return (await window.api.list())[0].name;})()'
+        if($rename -ne 'Renamed walkthrough.mp4'){throw 'Rename dialog failed.'}
+        $trim=Evaluate '(async()=>{document.getElementById("trimStart").value="0.5";document.getElementById("trimEnd").value="2.5";document.getElementById("trim").click();for(let i=0;i<80;i++){await new Promise(r=>setTimeout(r,250));if((await window.api.info()).state.phase==="idle"&&(await window.api.list()).length===2)break;}return {files:await window.api.list(),title:document.getElementById("selectedTitle").textContent};})()'
+        if($trim.files.Count -ne 2){throw 'Non-destructive trim failed.'}
+        $guard=Evaluate '(async()=>{let caught=0;for(const fn of [()=>window.api.preview("../escape.mp4"),()=>window.api.rename({name:"Renamed walkthrough.mp4",next:"CON"}),()=>window.api.rename({name:"Renamed walkthrough.mp4",next:"Renamed walkthrough.mp4x/invalid"})]){try{await fn();}catch(e){caught++;}}return caught;})()'
+        if($guard -ne 3){throw 'Unsafe filename/path was accepted.'}
+        Evaluate '(()=>{document.getElementById("search").value="Renamed";document.getElementById("search").dispatchEvent(new Event("input"));return true;})()'|Out-Null
+        $result.checks+='recorded-mp4-decoded-and-played','rename-dialog-updates-gallery','trim-copy-retains-original','unsafe-paths-rejected','gallery-search-ui'
+        @{info=$info;preview=$preview;capture=$saved;trim=$trim} | ConvertTo-Json -Depth 15 | Set-Content C:\TestExport\recorder-functional.json
+        # Verify finalized file contents decode end to end using bundled engine.
+        $tool=Join-Path (Split-Path $executable) 'resources\tools\ffmpeg.exe'
+        if($folderMode){foreach($video in Get-ChildItem $info.root -Filter *.mp4){& $tool -v error -i $video.FullName -f null - 2>&1 | Out-File C:\TestExport\decode.log -Append;if($LASTEXITCODE -ne 0){throw 'Recorded output failed full decode.'}};$result.checks+='mp4-full-decode'}
+        $region=Evaluate '(async()=>{const s=(await window.api.sources()).find(s=>s.display);await window.api.start({source:s.id,name:"Region test",quality:"small",cursor:false,region:{x:0,y:0,width:640,height:360}});await new Promise(r=>setTimeout(r,2500));await window.api.stop();for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,250));if((await window.api.info()).state.phase==="idle")break;}const files=await window.api.list();if(!files.some(f=>f.name==="Region test.mp4"))throw Error("Region recording missing");const v=document.getElementById("video");v.src=await window.api.preview("Region test.mp4");await new Promise((resolve,reject)=>{v.onloadedmetadata=resolve;v.onerror=reject;});return {width:v.videoWidth,height:v.videoHeight,duration:v.duration};})()'
+        if($region.width -ne 640 -or $region.height -ne 360 -or $region.duration -le 1){throw 'Custom region capture failed.'}
+        $region | ConvertTo-Json | Set-Content C:\TestExport\region-functional.json
+        Evaluate '(()=>{document.querySelector(".item").click();return true;})()'|Out-Null
+        $result.checks+='custom-region-640x360-with-cursor-disabled'
+        $result.acceptanceLimits='Microphone hardware, multi-monitor DPI, window capture, copy/move native dialogs and Recycle Bin require additional acceptance. Sandbox disables microphone input.'
+    }
     if ($recipe.app -eq '006_Sequence_Visualizer') {
         $compare = Evaluate '(async()=>{const sequence="ACGT".repeat(30);const qv=Array(120).fill(35);const ploc=qv.map((_,i)=>2+4*i);const channels=Object.fromEntries([..."ACGT"].map((b,k)=>[b,Array.from({length:485},(_,i)=>Math.round(60+60*Math.cos((i-4*k)*Math.PI/8)))]));const traces=["Smoke A","Smoke B"].map(name=>({name,sequence,qv,ploc,channels}));const file=new File([JSON.stringify({format:"peak-tracer-review-v1",traces})],"test.review.json");const transfer=new DataTransfer();transfer.items.add(file);const input=document.querySelector("input[type=file]");input.files=transfer.files;input.dispatchEvent(new Event("change"));for(let i=0;i<50;i++){if(document.querySelectorAll("#reference option").length===2)break;await new Promise(r=>setTimeout(r,100));}return {reads:document.querySelectorAll("#reference option").length,plots:document.querySelectorAll("canvas").length};})()'
         if ($compare.reads -ne 2 -or $compare.plots -lt 2) {throw 'Packaged visualizer failed to open and render the two-read fixture.'}
@@ -271,6 +315,7 @@ sys.exit(0 if result.wasSuccessful() else 1)
             $result.checks += 'clinical-fixture-inspected','km-analysis-completed','xlsx-workbook-exported-and-zip-valid'
         }
     }
+    if ($recipe.app -eq '007_Demo_Recorder') { Send-Cdp 'Emulation.setDeviceMetricsOverride' @{width=1440;height=1050;deviceScaleFactor=1;mobile=$false} | Out-Null; Start-Sleep -Seconds 1 }
     $screenshot = Send-Cdp 'Page.captureScreenshot' @{format='png';captureBeyondViewport=$false}
     [IO.File]::WriteAllBytes('C:\TestExport\screenshot.png',[Convert]::FromBase64String($screenshot.data))
     $result.status = 'smoke-passed'

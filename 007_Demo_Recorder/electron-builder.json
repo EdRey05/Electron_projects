@@ -1,0 +1,10 @@
+{
+  "extends": "../build-tools/electron-builder.base.cjs",
+  "appId": "com.edrey05.demorecorder",
+  "productName": "Demo Recorder",
+  "files": ["index.html", "renderer.js", "style.css", "electron/**/*", "package.json"],
+  "extraResources": [
+    {"from":"../build-tools/runtime.cjs","to":"build-common/runtime.cjs"},
+    {"from":"tools","to":"tools"}
+  ]
+}

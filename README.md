@@ -1,3 +1,9 @@
+## 007 · Demo Recorder
+
+Record Windows screens, windows or a custom region into compact MP4 walkthroughs. Include the cursor and optional microphone narration, prepare with a countdown, and stop with a global keyboard shortcut. The portable app keeps a local recording gallery with playback, safe renaming, copy/move actions, Recycle Bin deletion and non-destructive trimming. No account, upload or separate recording-engine installation is required. [Usage and build instructions](007_Demo_Recorder/README.md).
+
+![Demo Recorder workspace](Images_GIFs_Videos/007_Demo_Recorder.png)
+
 ## 006 · Sequence Visualizer
 
 Compare up to five local Sanger chromatograms on a synchronized base axis. Inspect stored quality values and overlay selected reads on a shared intensity scale. Open the HTML directly or use the portable Windows application. [Usage and build instructions](006_Sequence_Visualizer/README.md).

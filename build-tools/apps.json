@@ -77,9 +77,25 @@
   {
     "id": "006_Sequence_Visualizer",
     "python": false,
-    "checks": ["build"],
+    "checks": [
+      "build"
+    ],
     "exclude": [],
     "pythonImports": [],
     "tesseract": false
+  },
+  {
+    "id": "007_Demo_Recorder",
+    "python": false,
+    "ffmpeg": true,
+    "exclude": [
+      "recordings",
+      "tools"
+    ],
+    "pythonImports": [],
+    "tesseract": false,
+    "checks": [
+      "test"
+    ]
   }
 ]

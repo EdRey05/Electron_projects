@@ -10,3 +10,9 @@ Demo recordings and fixtures added to the catalog use generated synthetic data. 
 
 
 GSH's ONNX runtime package also includes app-local Microsoft Visual C++ runtime files (MSVCP140.dll and MSVCP140_1.dll), version14.44.35211.0, extracted from Microsoft's checksum-pinned signed redistributable. Microsoft retains its copyright and license terms; included RTF notices are preserved under the bundled Python runtime's licenses/microsoft-vc directory. The source/version and hashes are recorded in build-tools/msvc-runtime.json and exported build evidence. No system-wide installer is run by the app.
+
+## Demo Recorder: FFmpeg
+
+Demo Recorder bundles the unmodified FFmpeg 9.1 Windows x64 essentials executable distributed by Gyan Doshi, built with libx264 and licensed under GPL version 3 or later. FFmpeg runs as a separate process; the application communicates through command-line arguments and standard input/output. The archive license/README and checksum-pinned provenance are included under resources/tools.
+
+Binary release and corresponding source/build information: https://github.com/GyanD/codexffmpeg/releases/tag/9.1 and https://www.gyan.dev/ffmpeg/builds/ . Upstream FFmpeg source: https://git.ffmpeg.org/ffmpeg.git (release n9.1). FFmpeg license: https://ffmpeg.org/legal.html . This notice does not replace the included license or applicable redistribution obligations. Preserve these materials when redistributing the portable folder.

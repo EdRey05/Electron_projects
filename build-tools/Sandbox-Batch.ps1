@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 if ($env:USERNAME -ne 'WDAGUtilityAccount' -or !(Test-Path C:\Runner\recipe.json)) { throw 'Run only in the configured Windows Sandbox.' }
@@ -62,6 +62,7 @@ try {
             Set-Location $appRoot
             Run 'npm.cmd' @('ci','--no-audit','--no-fund')
             if ($profile.python) { & C:\Runner\Stage-Python.ps1 -AppRoot $appRoot -App $id }
+            if ($profile.ffmpeg) { & C:\Runner\Stage-FFmpeg.ps1 -AppRoot $appRoot }
             Run 'npm.cmd' @('run','validate')
             Run 'npm.cmd' @('run','build')
             $builder = Join-Path $appRoot 'node_modules\.bin\electron-builder.cmd'

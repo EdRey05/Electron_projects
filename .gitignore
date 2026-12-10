@@ -5,3 +5,7 @@ build-tools/tests/
 **/python-app/runtime-venv/
 **/python-app/tools/
 **/__pycache__/
+
+007_Demo_Recorder/recordings/
+007_Demo_Recorder/tools/
+007_Demo_Recorder/release/
