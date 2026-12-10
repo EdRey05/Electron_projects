@@ -1,6 +1,6 @@
 {
   "name": "demo-recorder",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Portable screen recording, MP4 review and a local recording gallery",
   "author": "EdRey05",

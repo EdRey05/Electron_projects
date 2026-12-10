@@ -100,6 +100,16 @@ try {
         $recording=Evaluate '(async()=>{const i=await window.api.info();return {phase:i.state.phase,disabled:document.getElementById("record").disabled};})()'
         $recording | ConvertTo-Json -Depth 10 | Set-Content C:\TestExport\recording-state.json
         if($recording.phase -ne 'recording' -or !$recording.disabled){throw 'Start recording UI did not reach recording state.'}
+        # Simulate capture loss without changing UAC policy or capturing a secure desktop.
+        $workers=@(Get-Process ffmpeg -ErrorAction SilentlyContinue)
+        if($workers.Count -ne 1){throw 'Expected exactly one active capture worker.'}
+        Stop-Process -Id $workers[0].Id -Force
+        Start-Sleep -Seconds 4
+        $recovery=Evaluate '(async()=>{const s=(await window.api.info()).state;return {phase:s.phase,interruptions:s.interruptions,completed:s.completed,focused:document.hasFocus()};})()'
+        $recovery | ConvertTo-Json | Set-Content C:\TestExport\capture-recovery.json
+        if($recovery.phase -notin @('recording','recovering') -or $recovery.interruptions -lt 1 -or $recovery.completed -or $recovery.focused){throw 'Unexpected capture exit ended the session or stole focus.'}
+        Start-Sleep -Seconds 3
+        $result.checks+='capture-worker-loss-reacquired-without-restoring-window'
         # Stop through the real registered shortcut, not an internal process kill.
         Add-Type -AssemblyName System.Windows.Forms
         [System.Windows.Forms.SendKeys]::SendWait('^+{F9}')
@@ -120,7 +130,7 @@ try {
         @{info=$info;preview=$preview;capture=$saved;trim=$trim} | ConvertTo-Json -Depth 15 | Set-Content C:\TestExport\recorder-functional.json
         # Verify finalized file contents decode end to end using bundled engine.
         $tool=Join-Path (Split-Path $executable) 'resources\tools\ffmpeg.exe'
-        if($folderMode){foreach($video in Get-ChildItem $info.root -Filter *.mp4){& $tool -v error -i $video.FullName -f null - 2>&1 | Out-File C:\TestExport\decode.log -Append;if($LASTEXITCODE -ne 0){throw 'Recorded output failed full decode.'}};$result.checks+='mp4-full-decode'}
+        if($folderMode){foreach($video in Get-ChildItem $info.root -Filter *.mp4){& $tool -v error -xerror -i $video.FullName -f null - 2>&1 | Out-File C:\TestExport\decode.log -Append;if($LASTEXITCODE -ne 0){throw 'Recorded output failed full decode.'}};$result.checks+='mp4-full-decode'}
         $region=Evaluate '(async()=>{const s=(await window.api.sources()).find(s=>s.display);await window.api.start({source:s.id,name:"Region test",quality:"small",cursor:false,region:{x:0,y:0,width:640,height:360}});await new Promise(r=>setTimeout(r,2500));await window.api.stop();for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,250));if((await window.api.info()).state.phase==="idle")break;}const files=await window.api.list();if(!files.some(f=>f.name==="Region test.mp4"))throw Error("Region recording missing");const v=document.getElementById("video");v.src=await window.api.preview("Region test.mp4");await new Promise((resolve,reject)=>{v.onloadedmetadata=resolve;v.onerror=reject;});return {width:v.videoWidth,height:v.videoHeight,duration:v.duration};})()'
         if($region.width -ne 640 -or $region.height -ne 360 -or $region.duration -le 1){throw 'Custom region capture failed.'}
         $region | ConvertTo-Json | Set-Content C:\TestExport\region-functional.json

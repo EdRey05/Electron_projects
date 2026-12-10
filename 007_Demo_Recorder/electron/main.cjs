@@ -1,11 +1,12 @@
 const {app,BrowserWindow,ipcMain,desktopCapturer,screen,globalShortcut,shell,dialog} = require('electron');
 const fs=require('node:fs'), path=require('node:path'), {spawn}=require('node:child_process'),{pathToFileURL}=require('node:url');
 const lib=require('./library.cjs');
+const {RecordingSession}=require('./recording-session.cjs');
 require(app.isPackaged?path.join(process.resourcesPath,'build-common/runtime.cjs'):path.join(__dirname,'../../build-tools/runtime.cjs')).configure(app);
-let win,root,child,state={phase:'idle'},closing=false,operation=false,stopTimer,startPending=false;
+let win,root,session,state={phase:'idle'},closing=false,operation=false,startPending=false;
 const ffmpeg=()=>path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'tools','ffmpeg.exe');
 function emit(extra={}) {state={...state,...extra};if(win&&!win.isDestroyed())win.webContents.send('state',state);}
-function idle(){if(child||operation||state.phase==='countdown')throw Error('Finish the current recording or export first.');}
+function idle(){if(session||operation||state.phase==='countdown')throw Error('Finish the current recording or export first.');}
 function run(args){return new Promise((resolve,reject)=>{let output='';const p=spawn(ffmpeg(),args,{windowsHide:true});for(const stream of [p.stderr,p.stdout])stream.on('data',d=>{output=(output+d).slice(-12000);});p.on('error',reject);p.on('close',code=>code===0?resolve(output):reject(Error(output.slice(-1800)||'FFmpeg failed.')));});}
 async function sources(){const displays=screen.getAllDisplays();return (await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:320,height:180},fetchWindowIcons:false})).filter(s=>!s.name.startsWith('Demo Recorder')).map(s=>{const d=displays.find(d=>String(d.id)===s.display_id);const origin=d?screen.dipToScreenPoint({x:d.bounds.x,y:d.bounds.y}):null;return {id:s.id,name:s.name,thumbnail:s.thumbnail.toDataURL(),display:d?{x:origin.x,y:origin.y,width:Math.floor(d.size.width*d.scaleFactor/2)*2,height:Math.floor(d.size.height*d.scaleFactor/2)*2}:null};});}
 async function start(options){
@@ -21,21 +22,18 @@ async function start(options){
   if(options.microphone)args.push('-f','dshow','-i','audio='+options.microphone);
   args.push('-vf',`scale=w='min(${quality.width},iw)':h=-2:force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2`,'-c:v','libx264','-preset','veryfast','-crf',quality.crf,'-pix_fmt','yuv420p');
   if(options.microphone)args.push('-c:a','aac','-b:a','128k');
-  args.push('-movflags','+faststart',partial);
-  emit({phase:'countdown',countdown:3,error:null,completed:null});
+  emit({phase:'countdown',countdown:3,error:null,completed:null,warning:null,interruptions:0});
   for(let i=3;i>0;i--){emit({countdown:i});await new Promise(r=>setTimeout(r,1000));}
   if(!win.isDestroyed())win.minimize();
-  try {child=spawn(ffmpeg(),args,{windowsHide:true});}catch(e){fs.unlinkSync(file);emit({phase:'idle',error:e.message});throw e;}
-  child.stdin.on('error',()=>{});
-  let error='',frames=false;emit({phase:'recording',started:Date.now(),name:path.basename(file),countdown:null});
-  child.stderr.on('data',d=>{error=(error+d).slice(-5000);if(/frame=\s*[1-9]/.test(error))frames=true;});
-  child.on('error',e=>{error=e.message;});
-  child.on('close',code=>{clearTimeout(stopTimer);child=null;let issue=null;
-    if(code===0 && fs.existsSync(partial) && fs.statSync(partial).size>1000){fs.renameSync(partial,file);}else{issue='Recording failed. '+error.slice(-900);if(fs.existsSync(partial))fs.unlinkSync(partial);if(fs.existsSync(file))fs.unlinkSync(file);}
-    emit({phase:'idle',error:issue,completed:issue?null:path.basename(file),frames});if(closing){app.quit();return;}win.restore();win.show();win.focus();
-  });return true;
+  emit({phase:'recording',started:Date.now(),name:path.basename(file),countdown:null});
+  session=new RecordingSession({executable:ffmpeg(),args,file,run,notify:emit,finished:result=>{
+    session=null;emit({phase:'idle',...result});
+    if(closing){app.quit();return;}
+    win.restore();win.show();win.focus();
+  }});
+  session.start();return true;
 }
-function stop(){if(state.phase==='recording'&&child){emit({phase:'saving'});child.stdin.write('q');stopTimer=setTimeout(()=>{if(child)child.kill();},20000);}return true;}
+function stop(){if(session && ['recording','recovering'].includes(state.phase))session.stop();return true;}
 function microphones(){return new Promise(resolve=>{let s='';const p=spawn(ffmpeg(),['-hide_banner','-list_devices','true','-f','dshow','-i','dummy'],{windowsHide:true});p.stderr.on('data',d=>s+=d);p.on('error',()=>resolve([]));p.on('close',()=>resolve([...s.matchAll(/"([^"]+)" \(audio\)/g)].map(m=>m[1])));});}
 function handle(name,fn){ipcMain.handle(name,async(_,arg)=>{try{return {ok:true,value:await fn(arg)};}catch(e){return {ok:false,error:e.message};}});}
 app.whenReady().then(()=>{
@@ -51,6 +49,6 @@ app.whenReady().then(()=>{
   handle('trim',async({name,start,end})=>{idle();const src=lib.entry(root,name);start=Number(start);end=Number(end);if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start)throw Error('Choose a valid start and end time in seconds.');const dest=lib.reserve(root,path.basename(name,'.mp4')+' trimmed '+Date.now()+'.mp4'),partial=path.join(root,'.partial-'+path.basename(dest));operation=true;emit({phase:'exporting',error:null,completed:null});try{await run(['-hide_banner','-y','-ss',String(start),'-i',src,'-t',String(end-start),'-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-movflags','+faststart',partial]);fs.renameSync(partial,dest);return path.basename(dest);}catch(e){if(fs.existsSync(partial))fs.unlinkSync(partial);if(fs.existsSync(dest))fs.unlinkSync(dest);throw e;}finally{operation=false;emit({phase:'idle'});}});
   // Export tooling info for offline tests without permitting arbitrary command execution.
   handle('engine',()=>run(['-version']));
-  win.on('close',e=>{if(child||operation||state.phase==='countdown'){e.preventDefault();if(operation||state.phase==='countdown'){dialog.showMessageBox(win,{message:'Please wait for the countdown or export to finish.'});return;}closing=true;stop();}});
+  win.on('close',e=>{if(session||operation||state.phase==='countdown'){e.preventDefault();if(operation||state.phase==='countdown'){dialog.showMessageBox(win,{message:'Please wait for the countdown or export to finish.'});return;}closing=true;stop();}});
 });
 app.on('will-quit',()=>globalShortcut.unregisterAll());app.on('window-all-closed',()=>app.quit());

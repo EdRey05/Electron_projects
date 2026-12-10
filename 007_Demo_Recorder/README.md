@@ -24,7 +24,7 @@ Preserve these folders when upgrading. Moving the complete extracted folder pres
 6. Start recording. After the countdown, work normally. Stop with **Ctrl + Shift + F9**, or restore the recorder and click **Stop & save**. If another program owns the shortcut, a warning appears.
 7. Wait for Saving to finish. The application returns and selects the new MP4.
 
-Window capture depends on the selected window's current title and Windows rendering. Keep it visible and unminimized; if its title changes, prefer a monitor or region. Protected video, secure desktops and elevated windows can be unavailable. Check your source for private information before recording. Abrupt power loss or forcibly killing the app may leave an unfinished `.partial-` file; it is hidden from the gallery and can be inspected or removed in Explorer.
+Window capture depends on the selected window's current title and Windows rendering. Keep it visible and unminimized; if its title changes, prefer a monitor or region. Protected video, secure desktops and elevated windows can be unavailable. Check your source for private information before recording. Administrator prompts and other temporary desktop interruptions are automatically retried for up to five minutes. The recorder stays minimized and resumes when the normal desktop returns. Protected-screen time is omitted; it is not recorded or bypassed. Stop still works while waiting. Captured pieces are joined into one MP4 without re-encoding. Abrupt power loss can leave a hidden `.session-` folder or `.partial-` file; preserve these for recovery before deleting them.
 
 ## Review and share
 
