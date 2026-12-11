@@ -1,12 +1,106 @@
 ## 007 · Demo Recorder
 
-Record Windows screens, windows or a custom region into compact MP4 walkthroughs. Include the cursor and optional microphone narration, prepare with a countdown, and stop with a global keyboard shortcut. Temporary capture interruptions are retried in the background, with recovered footage saved as one MP4. The portable app keeps a local recording gallery with playback, safe renaming, copy/move actions, Recycle Bin deletion and non-destructive trimming. No account, upload or separate recording-engine installation is required. [Usage and build instructions](007_Demo_Recorder/README.md).
+<details markdown="1">
+<summary>Expand this to read more...</summary>
 
-![Demo Recorder workspace](Images_GIFs_Videos/007_Demo_Recorder.png)
+<div class="two-columns" markdown="1">
+<div class="left-column-35" markdown="1">
+**Summary**
+
+**Record Windows workflows as compact MP4 walkthroughs.** Choose a screen, window or region, include the cursor and optional microphone, and prepare with a countdown. Stop with a keyboard shortcut without bringing the recorder into your video. Choose Small, Balanced or Sharp text quality.
+
+Preview and manage recordings in a portable gallery, or trim a separate copy while preserving the original. Capture interruptions resume automatically and readable sections are joined into one video; protected administrator prompts are omitted. The offline Windows ZIP includes the recording engine and keeps files local.
+</div>
+<div class="right-column-65" markdown="1">
+
+<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/007_Demo_Recorder.png" aria-label="Demo Recorder demonstration"><source src="Images_GIFs_Videos/007_Demo_Recorder.mp4" type="video/mp4"><a href="Images_GIFs_Videos/007_Demo_Recorder.mp4"><img src="Images_GIFs_Videos/007_Demo_Recorder.gif" alt="Demo Recorder capture and local gallery demonstration"></a></video>
+
+<div class="center-text" markdown="1">
+
+[Watch the MP4](Images_GIFs_Videos/007_Demo_Recorder.mp4) · [App instructions and source](https://github.com/EdRey05/Electron_projects/tree/main/007_Demo_Recorder)
+
+</div>
+</div>
+</div>
+
+<div class="two-columns" markdown="1">
+<div class="left-column-50" markdown="1">
+
+**How to use it**
+
+1. Extract the complete Windows ZIP into a writable folder and open **Demo Recorder.exe**.
+2. Choose a source, name the recording, and select a quality preset. Keep the cursor visible for tutorials; enable a microphone if needed.
+3. Start recording, wait for the countdown, and demonstrate your workflow. Press **Ctrl + Shift + F9** to stop and save.
+4. Select the resulting MP4 in the gallery to preview, rename, copy, move or remove it.
+5. Enter start and end times to save a trimmed copy. Preserve `recordings/` and `data/` when updating the app.
+
+</div>
+<div class="right-column-50" markdown="1">
+
+**In the demo**
+
+Record a short local workflow using synthetic example material. Choose the screen and a recording name, leave Balanced quality and the cursor enabled, then start the countdown. Stop with the keyboard shortcut and review the saved MP4 in the gallery.
+
+Rename the recording, preview it with the playback controls, and save a short trimmed copy beside the original. The gallery and fixed recordings path show where the portable app keeps its files. This is a silent workflow demonstration; it does not demonstrate microphone hardware or capture of protected Windows prompts.
+
+</div>
+</div>
+
+</details>
+
+---
 
 ## 006 · Sequence Visualizer
 
-Compare up to five local Sanger chromatograms on a synchronized base axis. Inspect stored quality values and overlay selected reads on a shared intensity scale. Open the HTML directly or use the portable Windows application. [Usage and build instructions](006_Sequence_Visualizer/README.md).
+<details markdown="1">
+<summary>Expand this to read more...</summary>
+
+<div class="two-columns" markdown="1">
+<div class="left-column-35" markdown="1">
+**Summary**
+
+**Compare up to five local Sanger chromatograms on a synchronized base axis.** Open AB1 files or a Peak Tracer review bundle, choose a reference, and inspect stored calls, quality labels and dye-channel signals. Pan together, jump to a base, change zoom or reorder panels.
+
+Align called sequences to compare corresponding positions, review quality and agreement tables, then overlay selected reads with one color per read and a shared intensity scale. The viewer works offline as a portable Windows ZIP or standalone HTML. It supports inspection without re-basecalling traces or claiming biological accuracy.
+</div>
+<div class="right-column-65" markdown="1">
+
+<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/006_Sequence_Visualizer.png" aria-label="Sequence Visualizer demonstration"><source src="Images_GIFs_Videos/006_Sequence_Visualizer.mp4" type="video/mp4"><a href="Images_GIFs_Videos/006_Sequence_Visualizer.mp4"><img src="Images_GIFs_Videos/006_Sequence_Visualizer.gif" alt="Sequence Visualizer synthetic chromatogram comparison demonstration"></a></video>
+
+<div class="center-text" markdown="1">
+
+[Watch the MP4](Images_GIFs_Videos/006_Sequence_Visualizer.mp4) · [App instructions and input format](https://github.com/EdRey05/Electron_projects/tree/main/006_Sequence_Visualizer)
+
+</div>
+</div>
+</div>
+
+<div class="two-columns" markdown="1">
+<div class="left-column-50" markdown="1">
+
+**How to use it**
+
+1. Extract the Windows ZIP and open **Sequence Visualizer.exe**, or open the HTML viewer with its companion JavaScript and CSS files.
+2. Choose **Open comparison** for AB1 files or a review bundle. Use **Add reads** to append traces, up to five total.
+3. Choose a reference and keep **Align called bases** enabled to compare corresponding called positions.
+4. Navigate with the slider, base-number field, zoom selector, and Start/End buttons. Drag a panel handle to reorder reads.
+5. Scroll to the quality and agreement tables, then expand **Choose reads to overlay** and select the traces to compare.
+
+</div>
+<div class="right-column-50" markdown="1">
+
+**In the demo**
+
+Open a reproducible synthetic review bundle containing a reference trace and a variant with two substituted calls and a lower-quality interval. Pan the paired panels, jump to the region of interest, and change the zoom to inspect the stored calls and peak shapes.
+
+Review the quality categories and the reference agreement table, then select both reads for an overlay on a shared intensity scale. The artificial signals and quality values illustrate the interface; they are not biological measurements or an accuracy benchmark. The reusable recording guide explains how to regenerate the same fixture.
+
+</div>
+</div>
+
+</details>
+
+---
 
 ## 005 · KM Plotter
 

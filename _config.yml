@@ -10,6 +10,8 @@ exclude:
   - 003_Gene_Synthesis_Hub
   - 004_Peak_Tracer
   - 005_KM_Plotter
+  - 006_Sequence_Visualizer
+  - 007_Demo_Recorder
   - build-tools
   - demo-tools
   - AGENTS.md
