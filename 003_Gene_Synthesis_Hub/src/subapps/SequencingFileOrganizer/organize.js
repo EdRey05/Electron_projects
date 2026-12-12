@@ -45,7 +45,7 @@ export function folderNameFor(jobId, plasmidNumber) {
  * Classify a single filename in the source directory into one of:
  *   { type: "parseable", jobId, plasmidNumber, folderName }
  *   { type: "unparseable" }
- *   { type: "seq" }      - counted but skipped (will be deleted on organize)
+ *   { type: "seq" }      - counted but skipped (retained in source)
  *   { type: "pos" }      - skipped (positive control)
  *   { type: "other" }    - skipped
  */
@@ -100,7 +100,7 @@ export function planOrganize(filenames, existingFolderNames = []) {
 
   const folderNames = [...new Set(parseable.map((p) => p.folderName))].sort();
   const existingFolders = folderNames.filter((n) =>
-    existingFolderNames.includes(n)
+    existingFolderNames.some(x => x.toLowerCase() === n.toLowerCase())
   );
 
   return { parseable, unparseable, seqCount, posCount, folderNames, existingFolders };
@@ -136,4 +136,10 @@ export function buildOrganizeSummary(plan) {
   if (plan.unparseable.length) parts.push(`${plan.unparseable.length} unparseable`);
   if (plan.existingFolders.length) parts.push(`${plan.existingFolders.length} existing folders`);
   return parts.join(", ") + ".";
+}
+
+export function approvedFiles(plan, choice) {
+  if (choice === 'abort') return [];
+  const blocked = new Set(plan.existingFolders.map(n => n.toLowerCase()));
+  return plan.parseable.filter(f => choice === 'all' || !blocked.has(f.folderName.toLowerCase()));
 }

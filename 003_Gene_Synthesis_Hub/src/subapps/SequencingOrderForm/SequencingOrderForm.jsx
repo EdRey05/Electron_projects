@@ -322,42 +322,19 @@ export default function SequencingOrderForm({ onBack, initialPaths }) {
       });
 
       const outputPath = `${outputDir}${sepOut}Sequencing_order_form_${dateId}.xlsx`;
-      const writeResult = await window.api.writeBinaryFile({
-        filePath: outputPath,
-        bytes,
-      });
-      if (!writeResult?.ok) {
-        setStatus({
-          text: `Write failed: ${writeResult?.error}`,
-          color: "bad",
-        });
-        appendLog(`ERROR: ${writeResult?.error}`);
-        setRunning(false);
-        return;
-      }
-      appendLog(`Saved filled form to: ${outputPath}`);
-      setOutputFile(outputPath);
-      appendLog("Save complete.");
-
-      // Phase 5: layout template (the Python copies it next to the form).
+      const files = [{filePath:outputPath,bytes}];
       if (layoutPath) {
         appendLog(`Copying layout file: ${layoutPath}`);
         const destPath = `${outputDir}${sepOut}Sequencing_layout_${dateId}.xlsx`;
         const template=await window.api.readBinaryFile({filePath:layoutPath});
         if(!template.ok)throw new Error(template.error||"Layout template could not be read.");
         const linked=relinkSequencingLayout(template.bytes,`Sequencing_order_form_${dateId}.xlsx`);
-        const written=await window.api.writeBinaryFile({filePath:destPath,bytes:linked.bytes});
-        if(!written.ok)throw new Error(written.error||"Layout could not be saved.");
-        if(linked.linksUpdated>0){
-          appendLog("  > Updated to: "+`Sequencing_order_form_${dateId}.xlsx`);
-          appendLog(`Layout saved with ${linked.linksUpdated} link(s) to the new order form.`);
-        } else {
-          appendLog("  > No matching links found.");
-          appendLog(`Layout saved unchanged next to the order form.`);
-        }
-      } else {
-        appendLog("NOTE: no Sequencing layout template was configured — nothing to copy.");
+        files.push({filePath:destPath,bytes:linked.bytes});
+        appendLog("Layout links updated: " + linked.linksUpdated);
       }
+      await window.api.saveForms(files);
+      setOutputFile(outputPath);
+      appendLog("Saved: " + files.map(f=>f.filePath).join(", "));
 
       // Done.
       appendLog("");

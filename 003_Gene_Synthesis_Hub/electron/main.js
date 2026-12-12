@@ -460,11 +460,19 @@ ipcMain.handle("hub:listDirectory", async (_evt, { dirPath, filter, extension } 
   }
 });
 
+ipcMain.handle("hub:reserveFolder", async (_, dir) => {
+  try { await fsp.mkdir(dir); return {ok:true}; }
+  catch(error) { return {ok:false,error:error.message}; }
+});
+ipcMain.handle("hub:saveForms", async (_, files) => {
+  await require('./file-operations.cjs').saveForms(files);
+});
+
 // Move a file. Cross-volume moves fall back to copy+delete.
 // Returns { ok, error? }.
-ipcMain.handle("hub:moveFile", async (_evt, {source,dest}) => {
+ipcMain.handle("hub:moveFile", async (_evt, {source,dest,expected}) => {
   if(!source||!dest)return {ok:false,error:"source and dest required"};
-  try{return {ok:true,...await verifiedMove(source,dest)};}catch(error){return {ok:false,error:error.message};}
+  try{return {ok:true,...await verifiedMove(source,dest,expected)};}catch(error){return {ok:false,error:error.message};}
 });
 
 // Delete a single file. Returns { ok, error? }.

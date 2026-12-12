@@ -222,20 +222,20 @@ The earlier v2.0.2 recording shows 68 paired reads from Sample 5, plate 2. The v
 
 **Summary**
 
-**Gene Synthesis Hub v2.2.0 brings eleven gene-synthesis tools into one portable Windows application.** Prepare ligation and colony-PCR layouts, search primers, export sequencing references and order forms, organize reads, prepare QC reports and delivery ZIPs, create vector maps, and export labels or Integra worklists. The catalog follows the original hub names and order in two clear columns, with larger text and a muted blue-green theme.
+**Gene Synthesis Hub v2.4.0 brings eleven gene-synthesis tools into one portable Windows application.** Prepare ligation and colony-PCR layouts, search primers, export sequencing references and order forms, organize reads, prepare QC reports and delivery ZIPs, create vector maps, and export labels or Integra worklists. The catalog follows the original hub names and order in two clear columns, with larger text and a muted blue-green theme.
 
-The maximized workspace shows each tool’s reference version and date, with green validation checks for ready inputs. Eight QC File Prep workflows cover report preparation and checked shipment uploads; Upload Prep previews matching ZIPs and archives received originals after verified copying. Organizer can reload the last batch, Labels supports filtering and dated-folder discovery, and Integra provides sample-number, reaction-count or paste-order sorting.
+The maximized workspace shows each tool’s reference version and date, with green validation checks for ready inputs. Eight QC File Prep workflows cover report preparation and checked shipment uploads; Upload Prep previews matching ZIPs and archives received originals after verified copying. Organizer retains .seq files and skips flagged folders on request, Labels supports filtering and dated-folder discovery, and Integra provides sample-number, reaction-count or paste-order sorting.
 
 Extract the complete folder ZIP and run the application without installing Node, npm, or Python. Configure local files or lab paths through **Directories**, review results and logs, and preserve the portable data folder between updates. GenBank and DOCX processing work independently; optional legacy DOC and SnapGene automation require those installed applications. Lab-network access and physical instrument operation remain separate acceptance checks.
 
 </div>
 <div class="right-column-65" markdown="1">
 
-<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/003_Gene_Synthesis_Hub.png" aria-label="Gene Synthesis Hub recording"><source src="Images_GIFs_Videos/003_Gene_Synthesis_Hub.mp4" type="video/mp4"><a href="Images_GIFs_Videos/003_Gene_Synthesis_Hub.mp4"><img src="Images_GIFs_Videos/003_Gene_Synthesis_Hub.gif" alt="Gene Synthesis Hub recording"></a></video>
+<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/003_Gene_Synthesis_Hub_v2.4.0.png" aria-label="Gene Synthesis Hub recording"><source src="Images_GIFs_Videos/003_Gene_Synthesis_Hub_v2.4.0.mp4" type="video/mp4"><a href="Images_GIFs_Videos/003_Gene_Synthesis_Hub_v2.4.0.mp4"><img src="Images_GIFs_Videos/003_Gene_Synthesis_Hub_v2.4.0.gif" alt="Gene Synthesis Hub recording"></a></video>
 
 <div class="center-text" markdown="1">
 
-[Watch the MP4](Images_GIFs_Videos/003_Gene_Synthesis_Hub.mp4) · [App instructions and source](https://github.com/EdRey05/Electron_projects/tree/main/003_Gene_Synthesis_Hub)
+[Watch the MP4](Images_GIFs_Videos/003_Gene_Synthesis_Hub_v2.4.0.mp4) · [App instructions and source](https://github.com/EdRey05/Electron_projects/tree/main/003_Gene_Synthesis_Hub)
 
 </div>
 </div>

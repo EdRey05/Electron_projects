@@ -1,10 +1,10 @@
-# Gene Synthesis Hub v2.2.0
+# Gene Synthesis Hub v2.4.0
 
 **Eleven gene-synthesis tools in one portable Windows application.** Prepare ligation and colony-PCR plates, find primers, export sequencing references and order forms, organize sequencing files, prepare QC deliverables, create vector maps and generate labels or liquid-handler worklists. The catalog follows the original Gene Synthesis Hub names and order, with two columns, larger text and a muted blue-green theme. The window opens maximized, and each tool displays its reference version and date alongside clear input-validation feedback.
 
 All tool interfaces run inside Electron. Scientific, document and OCR processing uses a bundled headless Python worker where appropriate. The app starts no Streamlit server and opens no Tk windows. Extract the complete folder ZIP and double-click **Gene Synthesis Hub.exe**; users do not install Node, npm or Python.
 
-![Gene Synthesis Hub](../Images_GIFs_Videos/003_Gene_Synthesis_Hub.png)
+![Gene Synthesis Hub](../Images_GIFs_Videos/003_Gene_Synthesis_Hub_v2.4.0.png)
 
 ## Start here
 
@@ -62,3 +62,7 @@ The reference is `BBI_projects/App_hub/Gene_Synthesis_hub` only. Original Python
 See [MAINTENANCE.md](MAINTENANCE.md) for a reviewed per-tool refresh and parity checks. Native JavaScript ports still require comparison when upstream processing changes; copying Python source cannot update a JavaScript implementation automatically.
 
 Build and offline artifact checks follow [BUILD.md](BUILD.md) and the [shared build manual](../build-tools/README.md). Versions remain pinned. Development uses an isolated Sandbox; no new host toolchain is required.
+
+## Changes in 2.4.0
+
+Organizer keeps .seq files in place. Skip Issues leaves existing folders alone, regardless of capitalization. Files added after review wait for the next scan. Order forms and layouts are prepared together. Move previous outputs before saving again. A failed job log write produces a warning without stopping the worker.

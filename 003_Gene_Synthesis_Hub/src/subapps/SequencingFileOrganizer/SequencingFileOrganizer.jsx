@@ -1,3 +1,4 @@
+import { approvedFiles } from './organize.js';
 import {ValidatedPath} from '../../ui/ValidatedPath.jsx';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -56,8 +57,7 @@ import {
  *     OUTPUT folder). The "Reference Files Directory" belongs to Tab 2.
  *   - The pre-scan shows an Abort / Skip Issues / Process All modal BEFORE
  *     anything touches the filesystem. "Abort" leaves the disk untouched.
- *   - `.seq` files are deleted AFTER the modal, and the source directory is
- *     re-listed afterwards so the plan reflects the post-deletion state.
+ *   - Keep .seq files and execute only the approved snapshot.
  *   - Tab 2 matches against the Work Nos Tab 1 organized in THIS session
  *     (`organizedWorkNos`), not against whatever happens to be on disk.
  */
@@ -147,7 +147,7 @@ function OrganizeTab({ initialPaths, onOrganized }) {
   const [sourceDir, setSourceDir] = useState("");
   const [destDir, setDestDir] = useState("");
   const [plan, setPlan] = useState(null);
-  const [seqDeleted, setSeqDeleted] = useState(null);
+
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState({ text: "Ready", color: "info" });
   const [logs, setLogs] = useState([]);
@@ -175,7 +175,7 @@ function OrganizeTab({ initialPaths, onOrganized }) {
     setRunning(true);
     setLogs([]);
     setPlan(null);
-    setSeqDeleted(null);
+
     setStatus({ text: "Scanning source...", color: "info" });
 
     try {
@@ -207,6 +207,7 @@ function OrganizeTab({ initialPaths, onOrganized }) {
 
       // ── Issues modal (Python :960-989) ───────────────────────────────
       const issues = buildOrganizeIssues(computedPlan);
+      let choice = "skip";
       if (issues.length) {
         const summary = buildOrganizeSummary(computedPlan);
         setStatus({ text: summary, color: "warn" });
@@ -221,8 +222,7 @@ function OrganizeTab({ initialPaths, onOrganized }) {
           setStatus({ text: "Aborted. Nothing was changed on disk.", color: "info" });
           return;
         }
-        // Python: 'skip' and 'all' behave identically for Tab 1 (an
-        // unparseable file cannot be organized anyway).
+        choice = action;
         appendLog(
           action === "skip"
             ? "\nSkipping the flagged issues..."
@@ -232,66 +232,32 @@ function OrganizeTab({ initialPaths, onOrganized }) {
         setStatus({ text: buildOrganizeSummary(computedPlan), color: "info" });
       }
 
-      // ── Delete .seq files (Python :1008-1019) — AFTER the modal ──────
-      appendLog("\nDeleting .seq files from source...");
-      let deletedCount = 0;
-      let failures=0;
-      for (const name of filenames.filter((n) => n.endsWith(".seq"))) {
-        const del = await window.api.deleteFile({ filePath: joinPath(sourceDir, name) });
-        if (del.ok) deletedCount++;
-        else {failures++;appendLog(`  Error deleting ${name}: ${del.error}`);}
-      }
-      appendLog(`  Deleted ${deletedCount} .seq files`);
-      setSeqDeleted(deletedCount);
-
-      // ── Re-list the source directory (Python :1022-1029 does the same
-      //    for the POS count) so the plan reflects the post-deletion state.
-      const afterFiles = await window.api.listDirectory({
-        dirPath: sourceDir,
-        filter: "files",
-      });
-      const afterNames = afterFiles?.ok
-        ? afterFiles.entries.map((e) => e.name)
-        : filenames;
-
-      const posCount = afterNames.filter(
-        (n) => n.startsWith("POS") || n.startsWith("Pos") || n.startsWith("pos")
-      ).length;
-      if (posCount) {
-        appendLog(`\nSkipped ${posCount} positive control file(s) (POS prefix).`);
-      }
-
-      const livePlan = planOrganize(afterNames, existingFolderNames);
-      setPlan({ ...livePlan, seqCount: 0 });
-
-      // ── Organize (Python :1035-1065) ─────────────────────────────────
-      appendLog("\nOrganizing files...");
+      let failures = 0;
+      const approved = approvedFiles(computedPlan, choice);
+      const snapshot = new Map(allFiles.entries.map(e => [e.name, e]));
+      const knownFolders = new Set(existingFolderNames.map(n => n.toLowerCase()));
+      appendLog("Source .seq files retained: " + computedPlan.seqCount);
       let organizedCount = 0;
-      const knownFolders = new Set(existingFolderNames);
+
       const foldersWithFiles = new Set();
       const workNos = new Set();
 
-      for (const file of livePlan.parseable) {
-        // Python: skip files that vanished between the scan and the move.
-        if (!afterNames.includes(file.filename)) {
-          appendLog(`  ⚠ Skipped (already moved?): ${file.filename}`);
-          continue;
-        }
-
+      for (const file of approved) {
         const destFolder = joinPath(destDir, file.folderName);
-        if (!knownFolders.has(file.folderName)) {
-          const mkResult = await window.api.createDirectory({ dirPath: destFolder });
+        if (!knownFolders.has(file.folderName.toLowerCase())) {
+          const mkResult = await window.api.reserveFolder(destFolder);
           if (!mkResult.ok) {
             failures++;
             appendLog(`  Error creating folder ${file.folderName}: ${mkResult.error}`);
             continue;
           }
           appendLog(`  Created folder: ${file.folderName}`);
-          knownFolders.add(file.folderName);
+          knownFolders.add(file.folderName.toLowerCase());
         }
 
         const mvResult = await window.api.moveFile({
           source: joinPath(sourceDir, file.filename),
+          expected: snapshot.get(file.filename),
           dest: joinPath(destFolder, file.filename),
         });
         if (mvResult.ok) {
@@ -364,7 +330,7 @@ function OrganizeTab({ initialPaths, onOrganized }) {
             <Stat label="Parseable" value={plan.parseable.length} tone="good" />
             <Stat label="Unparseable" value={plan.unparseable.length} tone="warn" />
             <Stat label="Existing folders" value={plan.existingFolders.length} tone="info" />
-            <Stat label=".seq files deleted" value={seqDeleted ?? plan.seqCount} tone="neutral" />
+            <Stat label=".seq files retained" value={plan.seqCount} tone="neutral" />
             <Stat label="POS controls skipped" value={plan.posCount} tone="neutral" />
           </div>
         </Panel>

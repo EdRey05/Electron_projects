@@ -26,7 +26,15 @@ function registerPythonJobs({app,ipcMain,pythonAppRoot,pythonExe}) {
       const job={sender:event.sender.id,canceled:false,child:null};active.set(requestId,job);
       const onDestroyed=()=>{if(active.get(requestId)===job)stop(job);};
       let completed=false,data=null,error=null;
-      const log=message=>{fs.appendFileSync(logPath,String(message)+'\n');};
+    let logFailed=false;
+    const log=message=>{
+      if(logFailed)return;
+      try { fs.appendFileSync(logPath,String(message)+'\n'); }
+      catch {
+        logFailed=true;
+        if(!event.sender.isDestroyed())event.sender.send('hub:pythonProgress',{requestId,message:'Warning: cannot write job log.'});
+      }
+    };
       const finish=code=>{
         if(completed)return;completed=true;active.delete(requestId);
         event.sender.removeListener('destroyed',onDestroyed);

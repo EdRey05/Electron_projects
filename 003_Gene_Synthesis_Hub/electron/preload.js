@@ -75,8 +75,10 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.invoke("hub:listDirectory", { dirPath, filter, extension }),
 
   // Move a file (Tab 1 of Sequencing File Organizer).
-  moveFile: ({ source, dest }) =>
-    ipcRenderer.invoke("hub:moveFile", { source, dest }),
+  reserveFolder: dir => ipcRenderer.invoke("hub:reserveFolder",dir),
+  saveForms: files => ipcRenderer.invoke("hub:saveForms",files),
+  moveFile: ({ source, dest, expected }) =>
+    ipcRenderer.invoke("hub:moveFile", { source, dest, expected }),
 
   // Delete a single file (Tab 1: .seq file cleanup).
   deleteFile: ({ filePath }) =>
