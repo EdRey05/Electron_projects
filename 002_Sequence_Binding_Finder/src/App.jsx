@@ -26,8 +26,9 @@ export default function SequenceBindingFinder() {
   const [fetching, setFetching] = useState(false), [fetchProgress, setFetchProgress] = useState(null), [error, setError] = useState("");
   const [threshold, setThreshold] = useState(90), [results, setResults] = useState(null), [progress, setProgress] = useState(null), [status, setStatus] = useState("");
   const [onlyMatches, setOnlyMatches] = useState(true), [sortOrders, setSortOrders] = useState({database:"identity",screen:"identity"}), [expanded, setExpanded] = useState(null);
-  const [version, setVersion] = useState({version:"1.2.0",buildDate:"development"});
-  const fileInputRef = useRef(null), textInputRef = useRef(null), workerRef = useRef(null), fetchId = useRef(null), loadId = useRef(0);
+  const [version, setVersion] = useState({version:"1.3.0",buildDate:"development"});
+  const fileInputRef = useRef(null), textInputRef = useRef(null), workerRef = useRef(null), fetchId = useRef(null), sheetId = useRef(0), textId = useRef(0);
+  const [readingText,setReadingText]=useState(false);
   const running = progress !== null;
   const inspected = useMemo(() => inspectSequence(reference), [reference]);
   const firstHeader = headerOverride ?? detectHeader(sheetRows);
@@ -37,20 +38,21 @@ export default function SequenceBindingFinder() {
   const currentResults = useMemo(() => results ? sortResults(results.map(r=>({...r,status:r.identity===null?"error":r.identity>=threshold?"match":"no-match"})),sortOrders[mode]) : [], [results,threshold,sortOrders,mode]);
   const displayed = onlyMatches ? currentResults.filter(r=>r.status==="match") : currentResults;
   const counts = {high:currentResults.filter(r=>r.identity>=95).length,mid:currentResults.filter(r=>r.identity>=90&&r.identity<95).length,below:currentResults.filter(r=>r.identity===null||r.identity<90).length};
-  const canRun = !!inspected.seq && !inspected.error && entries.length>0 && !fetching;
+  const canRun = !!inspected.seq && !inspected.error && entries.length>0 && !fetching && !readingText;
   function invalidate() { setResults(null); setExpanded(null); setStatus(""); setError(""); }
   function stop() { workerRef.current?.terminate(); workerRef.current=null;setProgress(null);setResults(null);setStatus("Analysis canceled."); }
-  function reset() { workerRef.current?.terminate();workerRef.current=null;loadId.current++;setProgress(null);setReference("");setRefName("");setSheetRows([]);setHeaderOverride(null);setFileName("");setFetchedEntries([]);setFetchMeta(null);setSource("excel");setError("");setResults(null);setStatus("");setExpanded(null);if(fileInputRef.current)fileInputRef.current.value=""; }
+  function reset() { workerRef.current?.terminate();workerRef.current=null;sheetId.current++;textId.current++;setReadingText(false);setProgress(null);setReference("");setRefName("");setSheetRows([]);setHeaderOverride(null);setFileName("");setFetchedEntries([]);setFetchMeta(null);setSource("excel");setError("");setResults(null);setStatus("");setExpanded(null);if(fileInputRef.current)fileInputRef.current.value=""; }
   useEffect(() => { window.api?.getVersion?.().then(setVersion).catch(()=>{});return ()=>workerRef.current?.terminate(); }, []);
   async function handleFile(file) {
-    const id=++loadId.current;invalidate();setFileName(file.name);setSource("excel");setSheetRows([]);
-    try {const wb=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,blankrows:false});if(id===loadId.current)setSheetRows(rows);}
-    catch {if(id===loadId.current)setError("Could not read this Excel file.");}
+    const id=++sheetId.current;invalidate();setHeaderOverride(null);if(fileInputRef.current)fileInputRef.current.value="";setFileName(file.name);setSource("excel");setSheetRows([]);
+    try {const wb=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,blankrows:false});if(id===sheetId.current)setSheetRows(rows);}
+    catch {if(id===sheetId.current)setError("Could not read this Excel file.");}
   }
   async function loadText(file) {
-    const id=++loadId.current;
-    try {const loaded=file?{name:file.name,text:await file.text()}:await window.api?.loadText?.();if(!loaded||id!==loadId.current)return;const checked=inspectSequence(loaded.text,{file:true});if(checked.error)throw Error(checked.error);invalidate();setReference(checked.seq);setRefName(loaded.name.replace(/\.[^.]+$/,""));}
-    catch(e){setError(e.message);}
+    const id=++textId.current;setReadingText(true);
+    try {const loaded=file?{name:file.name,text:await file.text()}:await window.api?.loadText?.();if(!loaded||id!==textId.current)return;const checked=inspectSequence(loaded.text,{file:true});if(checked.error)throw Error(checked.error);invalidate();setReference(checked.seq);setRefName(loaded.name.replace(/\.[^.]+$/,""));}
+    catch(e){if(id===textId.current)setError(e.message);}
+    finally {if(id===textId.current)setReadingText(false);}
   }
   async function saveWorkbook(database=false) {
     if(!database&&!results)return;
@@ -84,7 +86,7 @@ export default function SequenceBindingFinder() {
     if(!window.api?.fetchUnivec){setError("NCBI fetching is available in the desktop app.");return;}
     invalidate();setFetching(true);setFetchProgress(null);const requestId=crypto.randomUUID();fetchId.current=requestId;
     const off=window.api.onUnivecProgress?.(p=>{if(p.requestId===fetchId.current)setFetchProgress(p);});
-    try {const meta=await window.api.fetchUnivec({which,force,requestId});const list=parseFasta(meta.fasta);loadId.current++;setFetchedEntries(list);setSource("ncbi");setFileName(`NCBI ${which}`);setFetchMeta({...meta,fasta:undefined});setStatus(`Loaded ${list.length.toLocaleString()} entries from NCBI ${which} (${(meta.bytes/1e6).toFixed(2)} MB downloaded, refreshed ${new Date(meta.fetchedAt).toLocaleString()}).`);if(meta.warning)setError(meta.warning);}
+    try {const meta=await window.api.fetchUnivec({which,force,requestId});const list=parseFasta(meta.fasta);sheetId.current++;setFetchedEntries(list);setSource("ncbi");setFileName(`NCBI ${which}`);setFetchMeta({...meta,fasta:undefined});setStatus(`Loaded ${list.length.toLocaleString()} entries from NCBI ${which} (${(meta.bytes/1e6).toFixed(2)} MB downloaded, refreshed ${new Date(meta.fetchedAt).toLocaleString()}).`);if(meta.warning)setError(meta.warning);}
     catch(e){setError(`NCBI fetch failed: ${e.message}`);}finally{off?.();setFetching(false);fetchId.current=null;}
   }
   useEffect(()=>{const listener=e=>{if(e.target.closest?.("input,textarea,select,[contenteditable=true]"))return;
@@ -103,7 +105,7 @@ export default function SequenceBindingFinder() {
     <div className="sbf-setup-grid" id="mode-inputs" role="tabpanel" aria-labelledby={`mode-${mode}`}>
       <section className="sbf-setup-section"><StepTitle number="01" title={mode==="database"?"Probe sequence":"Reference sequence"} note={mode==="database"?"Paste one sequence · guidance: up to 100 kb":"Screen Excel candidates · guidance: up to 100 kb"}/>
         <div className="sbf-reference border rounded-lg overflow-hidden" style={{borderColor:p.border}}><input type="text" value={refName} disabled={running} onChange={e=>{setRefName(e.target.value);}} placeholder={mode==="database"?"Probe name (optional)":"Reference name (optional)"} className="w-full px-4 py-2 text-sm outline-none border-b" style={{borderColor:p.border,background:p.input}}/>
-          <textarea className="sbf-textarea sbf-mono w-full px-4 py-3 text-xs outline-none resize-none" style={{background:p.dark,color:"#EAF3F1",lineHeight:1.6}} value={reference} disabled={running} onChange={e=>{setReference(e.target.value);invalidate();}} placeholder="Paste sequence only (ACGT / ACGU / N)" rows={6}/>
+          <textarea className="sbf-textarea sbf-mono w-full px-4 py-3 text-xs outline-none resize-none" style={{background:p.dark,color:"#EAF3F1",lineHeight:1.6}} value={reference} disabled={running} onChange={e=>{textId.current++;setReadingText(false);setReference(e.target.value);invalidate();}} placeholder="Paste sequence only (ACGT / ACGU / N)" rows={6}/>
           <div className="sbf-base-count">{inspected.seq.length.toLocaleString()} valid bp</div></div>
         <button className={smallButton+" sbf-load-text"} style={primary} disabled={running||fetching} onClick={()=>window.api?.loadText?loadText():textInputRef.current?.click()}>Load from .fasta/.txt</button><input type="file" accept=".fa,.fasta,.fna,.txt" className="hidden" ref={textInputRef} onChange={e=>e.target.files?.[0]&&loadText(e.target.files[0])}/>
         {inspected.error&&<p className="sbf-error">{inspected.error}</p>}{inspected.notices.map(n=><p className="sbf-notice" key={n}>{n}</p>)}
@@ -140,7 +142,7 @@ export default function SequenceBindingFinder() {
         {r.status==="match"?<CheckCircle2 size={17} color={p.primary}/>:r.status==="error"?<AlertTriangle size={17} color={p.error}/>:<XCircle size={17} color={p.amber}/>}
         <div className="min-w-0 flex-1"><div className="sbf-result-name text-sm font-medium truncate">{r.label||r.name}</div><div className="sbf-result-detail">{r.error||`${r.orientation==="revcomp"?"Reverse complement":"Forward"} · ${axis} ${r.hitStart}–${r.hitEnd} · ${r.hitLength} bp · coverage ${r.coverage.toFixed(1)}%`}</div>{r.provenance&&<div className="sbf-provenance truncate" title={r.provenance}>{r.provenance}</div>}<div className="sbf-sequence-preview sbf-mono">{r.seq.slice(0,30)}{r.seq.length>30?"…":""}</div></div>
         <span className="sbf-identity" style={{color:r.status==="match"?p.deep:p.amber}}>{r.identity===null?"N/A":`${r.identity.toFixed(2)}%`}</span>{isOpen?<ChevronUp size={16}/>:<ChevronDown size={16}/>}</div>
-        {isOpen&&<div className="sbf-expanded"><div className="sbf-alignment sbf-scroll sbf-mono" aria-label="Aligned bases">{[...(r.probeSegment||"").slice(0,200)].map((base,i)=><span key={i} style={{color:base==="N"||r.referenceSegment[i]==="N"?"#B1BDB7":base===r.referenceSegment[i]?"#9EE2C5":"#F3C36B"}}>{base}</span>)}</div><p className="sbf-result-detail">{axis} {r.hitStart}–{r.hitEnd} · {r.orientation} · {r.compared??0} compared · {r.masked??0} masked · amber: mismatch · gray: N</p><p className="sbf-full-preview sbf-mono">{r.seq.slice(0,200)}{r.seq.length>200?"…":""}</p><button className={smallButton} style={primary} onClick={async()=>{try{await navigator.clipboard.writeText(r.seq);setStatus("Sequence copied.");}catch{setError("Clipboard unavailable.");}}}>Copy sequence</button>{r.seq.length>=32000&&<p className="sbf-notice">Excel sequence cell is truncated to 32,000 bp.</p>}</div>}
+        {isOpen&&<div className="sbf-expanded"><div className="sbf-alignment sbf-scroll sbf-mono" aria-label="Aligned bases">{[...(r.probeSegment||"").slice(0,200)].map((base,i)=><span key={i} style={{color:base==="N"||r.referenceSegment[i]==="N"?"#B1BDB7":base===r.referenceSegment[i]?"#9EE2C5":"#F3C36B"}}>{base}</span>)}</div><p className="sbf-result-detail">{axis} {r.hitStart}–{r.hitEnd} · {r.orientation} · {r.compared??0} compared · {r.masked??0} masked · amber: mismatch · gray: N</p><p className="sbf-full-preview sbf-mono">{r.seq.slice(0,200)}{r.seq.length>200?"…":""}</p><button className={smallButton} style={primary} onClick={async()=>{try{await navigator.clipboard.writeText(r.seq);setStatus("Sequence copied.");}catch{setError("Clipboard unavailable.");}}}>Copy sequence</button>{r.seq.length>32000&&<p className="sbf-notice">Excel sequence cell is truncated to 32,000 bp.</p>}</div>}
       </div>})}</div>
     </section>
     <footer className="sbf-footer">v{version.version} · built {version.buildDate} · ungapped identity screening, not a binding-affinity prediction</footer>

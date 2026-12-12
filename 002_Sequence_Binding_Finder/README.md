@@ -1,6 +1,6 @@
 # Sequence Binding Finder
 
-Search one nucleotide sequence against a reference database, or screen many candidates against one reference. Version 1.2.0 checks both orientations and either length order using exact, ungapped best-window identity, with explicit coordinates and probe coverage. Inspect expanded alignments, stop a long search, fetch UniVec on demand, and save XLSX or CSV when needed. The portable Windows app runs locally without Node, npm or Python installation; its sage workspace uses two balanced input panels, a centered analysis strip and full-width results.
+Search one nucleotide sequence against a reference database, or screen many candidates against one reference. Version 1.3.0 checks both orientations and either length order using exact, ungapped best-window identity, with explicit coordinates and probe coverage. Inspect expanded alignments, stop a long search, fetch UniVec on demand, and save XLSX or CSV when needed. The portable Windows app runs locally without Node, npm or Python installation; its sage workspace uses two balanced input panels, a centered analysis strip and full-width results.
 
 ## Search modes
 
@@ -38,3 +38,7 @@ Extract the entire folder ZIP into a writable directory and double-click **Seque
 Follow [BUILD.md](BUILD.md) and the [shared build manual](../build-tools/README.md). All dependency installation and release packaging run in Windows Sandbox. `npm test` prepares the ignored XLSX fixtures from committed `test_assets/corpus.json` and validates the independent reader, exact identity ladder, masked bases, coordinate axes, deterministic output and NCBI cache behavior. No Python installation is required for this harness.
 
 The [test corpus](test_assets/README_test_assets.md) includes original accession-linked FASTAs, deterministic query recipes and an optional Python regeneration script. Large-genome workbook rows explicitly say they are 32-kb fragments. See the [recording guide](../demo-tools/SequenceBindingFinder-recording.md) for the actual packaged-app demonstration.
+
+## Changes in 1.3.0
+
+Each workbook starts with automatic header detection. Loading a text file and workbook together keeps both inputs. CSV retains full sequences, while Excel sequence fields remain capped at 32,000 characters.

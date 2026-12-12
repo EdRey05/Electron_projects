@@ -74,3 +74,12 @@ test("exports retain legacy prefix, use explicit coordinates and stay within Exc
   assert.equal(databaseRows([result])[0][2].length, 32000); assert.ok(databaseRows([result])[0][1].includes("truncated"));
   assert.equal(filename('M13/unsafe:* name', 'xlsx', new Date(2026,9,28)), 'binding_results_2026-10-28_M13_unsafe_name.xlsx');
 });
+
+test("CSV preserves full text and Excel warns only above its cap", () => {
+  for (const length of [31999,32000,32001,50000]) {
+    const r={name:"row",seq:"A".repeat(length),identity:100};
+    assert.equal(csvText([r]).split("\r\n")[1].split(",")[1], '"'+r.seq+'"');
+    assert.equal(databaseRows([r])[0][1].includes("truncated"),length>32000);
+    assert.equal(resultRows([r])[0][1].length,Math.min(length,32000));
+  }
+});

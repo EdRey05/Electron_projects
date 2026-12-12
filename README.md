@@ -283,16 +283,16 @@ The owner-recorded walkthrough tours the two-column catalog, directory settings 
 
 Choose an identity threshold from 50% to 100%, inspect ranked hits and expand per-base alignments. Mismatches appear in amber; N positions are masked from identity. Short previews keep large entries readable, and full sequences can be copied. A fixed progress area tracks the background search and keeps the controls and results heading stationary.
 
-Load a single-record FASTA/TXT or reuse workbooks with names in columns A/B and sequence in column C. Fetch current UniVec or UniVec_Core on demand, reuse a seven-day local cache, and inspect database size and provenance. Save XLSX or CSV only when you choose; analysis never opens a save prompt. The portable Windows app includes its runtime and runs locally without Node, npm or Python installation. Sequence identity is a targeted screening aid, not binding affinity, a phage-abundance estimate or BLAST-equivalent evidence.
+Load a single-record FASTA/TXT or reuse workbooks with names in columns A/B and sequence in column C. Fetch current UniVec or UniVec_Core on demand, reuse a seven-day local cache, and inspect database size and provenance. Each workbook gets a fresh header check. Export full sequences to CSV or save a compact Excel workbook. The portable Windows app includes its runtime and runs locally without Node, npm or Python installation. Sequence identity is a targeted screening aid, not binding affinity, a phage-abundance estimate or BLAST-equivalent evidence.
 
 </div>
 <div class="right-column-65" markdown="1">
 
-<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/002_Sequence_Binding_Finder.gif" aria-label="Sequence Binding Finder recording"><source src="Images_GIFs_Videos/002_Sequence_Binding_Finder.mp4" type="video/mp4"><a href="Images_GIFs_Videos/002_Sequence_Binding_Finder.mp4"><img src="Images_GIFs_Videos/002_Sequence_Binding_Finder.gif" alt="Sequence Binding Finder recording"></a></video>
+<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/002_Sequence_Binding_Finder_v1.3.0.gif" aria-label="Sequence Binding Finder recording"><source src="Images_GIFs_Videos/002_Sequence_Binding_Finder_v1.3.0.mp4" type="video/mp4"><a href="Images_GIFs_Videos/002_Sequence_Binding_Finder_v1.3.0.mp4"><img src="Images_GIFs_Videos/002_Sequence_Binding_Finder_v1.3.0.gif" alt="Sequence Binding Finder recording"></a></video>
 
 <div class="center-text" markdown="1">
 
-[Watch the MP4](Images_GIFs_Videos/002_Sequence_Binding_Finder.mp4) · [App instructions and source](https://github.com/EdRey05/Electron_projects/tree/main/002_Sequence_Binding_Finder)
+[Watch the MP4](Images_GIFs_Videos/002_Sequence_Binding_Finder_v1.3.0.mp4) · [App instructions and source](https://github.com/EdRey05/Electron_projects/tree/main/002_Sequence_Binding_Finder)
 
 </div>
 </div>

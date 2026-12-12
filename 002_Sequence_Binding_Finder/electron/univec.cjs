@@ -8,7 +8,7 @@ const digest = data => createHash('sha256').update(data).digest('hex');
 
 function download({ which, onProgress = () => {} }) {
   return new Promise((resolve, reject) => {
-    const request = https.get(`https://ftp.ncbi.nlm.nih.gov/pub/UniVec/${which}`, { headers: { 'User-Agent': 'SequenceBindingFinder/1.2.0', Accept: 'text/plain' } }, response => {
+    const request = https.get(`https://ftp.ncbi.nlm.nih.gov/pub/UniVec/${which}`, { headers: { 'User-Agent': 'SequenceBindingFinder/1.3.0', Accept: 'text/plain' } }, response => {
       if (response.statusCode !== 200) { response.resume(); reject(Error(`NCBI returned HTTP ${response.statusCode}.`)); return; }
       const parts = []; let bytes = 0, last = 0;
       response.on('data', part => {

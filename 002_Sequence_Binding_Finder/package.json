@@ -1,6 +1,6 @@
 {
   "name": "sequence-binding-finder",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "Local forward / reverse-complement alignment of sequences against a reference; .xlsx in, results out.",
   "main": "electron/main.js",
