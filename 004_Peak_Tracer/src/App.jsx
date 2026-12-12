@@ -1,4 +1,3 @@
-import advancedDefaults from "../electron/advanced-defaults.json";
 import React, { useState, useCallback, useEffect } from "react";
 import {
   Activity,
@@ -9,7 +8,6 @@ import {
   XCircle,
   AlertTriangle,
   ExternalLink,
-  Settings as SettingsIcon,
 } from "lucide-react";
 
 // ---------- design tokens: copper and graphite ----------
@@ -26,13 +24,10 @@ const inputBg = "#F7F6F3";
 
 // ---------- default settings ----------
 const DEFAULT_SETTINGS = {
-  // v1.6: preprocessing mode toggle.
   mode: "with_preprocess",
 };
 
-// v1.7 Phase 4.3: persist the mode toggle in localStorage so it
-// survives across app restarts. No new dependency. Stored as a single
-// key; SSR-safe (typeof window guard).
+
 function loadPersistedMode() {
   if (typeof window === "undefined" || !window.localStorage) return DEFAULT_SETTINGS.mode;
   try {
@@ -84,19 +79,17 @@ export default function PeakTracer() {
 
   // ---- run state ----
   const [running, setRunning] = useState(false);
-  const [results, setResults] = useState([]);   // [{name, status, message, qc, extBasesAdded, ...}]
+  const [results, setResults] = useState([]);
   const [logs, setLogs] = useState([]);
-
-  // ---- advanced parameters popup ----
-  // Shared defaults are validated again by the Python CLI.
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [adv, setAdv] = useState(advancedDefaults);
-  const setAdvField = (k, v) => setAdv((s) => ({ ...s, [k]: v }));
 
   // ---- subscribe to streaming events ----
   useEffect(() => {
     if (!window.api) return;
     const offProgress = window.api.onProgress((msg) => {
+      if (msg.type === "error") {
+        setLogs((prev) => [...prev, { level: "error", message: msg.message }]);
+        return;
+      }
       if (msg.type === "file_start") {
         setResults((prev) => {
           const existing = prev.findIndex((r) => r.name === msg.name);
@@ -116,17 +109,9 @@ export default function PeakTracer() {
                   qc: { n_bases_in: msg.n_bases_in ?? null,
                         n_bases_out: msg.n_bases_out ?? null,
                         qv_mean: msg.qv_mean ?? null,
-                        first_5_bases: msg.first_5_bases ?? null,
-                        last_5_bases: msg.last_5_bases ?? null,
-                        lead_dropped: msg.lead_dropped ?? false,
-                        extended: msg.extended ?? false,
-                        ext_bases_added: msg.ext_bases_added ?? 0,
-                        map_r_squared: msg.map_r_squared ?? 0,
                         lowest_qv: msg.lowest_qv ?? null,
                         n_count: msg.n_count ?? null },
-                  extended: msg.extended ?? false,
-                  extBasesAdded: msg.ext_bases_added ?? 0,
-                  mapRSquared: msg.map_r_squared ?? 0,
+                  context: msg.context_status,
                 }
               : r
           )
@@ -150,45 +135,39 @@ export default function PeakTracer() {
     const offLog = window.api.onLog((msg) => {
       setLogs((prev) => [...prev.slice(-200), msg]);   // keep last 200
     });
-    const offDone = window.api.onDone((msg) => {
-      setRunning(false);
-    });
     return () => {
       offProgress && offProgress();
       offLog && offLog();
-      offDone && offDone();
     };
   }, []);
 
-  // ---- list files whenever input changes ----
+  // Ignore stale folder listings after another directory is selected.
   useEffect(() => {
     if (!window.api || !inputDir) return;
+    let current = true;
     window.api.listAb1(inputDir).then((files) => {
-      setInputFiles(files);
-      setResults([]);
+      if (current) setInputFiles(files);
     });
+    return () => { current = false; };
   }, [inputDir]);
 
-  // ---- auto-suggest output = parent of input ----
-  useEffect(() => {
-    if (!inputDir || outputDir) return;
-    const sep = inputDir.includes("\\") ? "\\" : "/";
-    const parts = inputDir.split(/[\\/]/).filter(Boolean);
-    if (parts.length >= 1) {
-      const parent = parts.slice(0, -1).join(sep) || (sep + parts[0]);
-      setOutputDir(parent.startsWith(sep) ? parent : sep + parent);
-    }
-  }, [inputDir, outputDir]);
-
-  // ---- handlers ----
   const onPickInput = useCallback(async () => {
-    const p = await window.api.pickInputFolder();
-    if (p) setInputDir(p);
-  }, []);
+    const folder = await window.api.pickInputFolder();
+    if (!folder || folder === inputDir) return;
+    setInputFiles([]);
+    setResults([]);
+    setLogs([]);
+    setInputDir(folder);
+    setOutputDir(folder + "_PT_3.0.0");
+  }, [inputDir]);
 
   const onPickOutput = useCallback(async () => {
     const p = await window.api.pickOutputFolder(outputDir);
-    if (p) setOutputDir(p);
+    if (p && p !== outputDir) {
+      setResults([]);
+      setLogs([]);
+      setOutputDir(p);
+    }
   }, [outputDir]);
 
   const onRun = useCallback(async () => {
@@ -196,31 +175,26 @@ export default function PeakTracer() {
     setRunning(true);
     setResults([]);
     setLogs([]);
-    // v1.7 Phase 4.2: pass adv through to the spawn call so the modal
-    // values actually flow into the CLI argv. Each adv key maps to a CLI
-    // flag name (see electron/main.js); unknown keys are dropped.
-    const res = await window.api.runBatch({
-      inputDir,
-      outputDir,
-      settings,
-      adv,
-    });
-    if (!res.ok) {
+    try {
+      const res = await window.api.runBatch({ inputDir, outputDir, settings });
+      if (!res.ok) throw new Error(res.error || res.stderr || "Batch failed");
+    } catch (error) {
+      setLogs((prev) => [...prev, { level: "error", message: error.message }]);
+    } finally {
       setRunning(false);
-      setLogs((prev) => [...prev, { level: "error", message: res.error || "Batch failed" }]);
     }
-  }, [inputDir, outputDir, inputFiles, settings, adv]);
+  }, [inputDir, outputDir, inputFiles, settings]);
 
   const onReset = useCallback(() => {
     setResults([]);
     setLogs([]);
-    }, []);
+  }, []);
 
   // ---- derived ----
   const runnable = !!inputDir && !!outputDir && inputFiles.length > 0 && !running;
   const okCount = results.filter((r) => r.status === "ok").length;
   const errCount = results.filter((r) => r.status === "error").length;
-  const doneCount = results.length;
+  const doneCount = results.filter((r) => r.status !== "running").length;
   // Progress bar: derive from completed rows.
   const progressPct = inputFiles.length > 0
     ? Math.round((doneCount / inputFiles.length) * 100)
@@ -240,10 +214,10 @@ export default function PeakTracer() {
           </div>
           <div>
             <h1 className="text-[28px] font-extrabold leading-tight font-display" style={{ color: ink }}>
-              Peak Tracer
+              Peak Tracer 3.0.0
             </h1>
             <p className="text-xs mt-0.5" style={{ color: muted }}>
-              In-house replacement for Nucleics Auto PeakTrace RP \u00b7 Sanger .ab1 trace processing
+              Late-read neural correction &middot; Original calls and QVs retained &middot; Review mixed peaks against the input
             </p>
           </div>
         </div>
@@ -274,6 +248,7 @@ export default function PeakTracer() {
                     type="button"
                     className="px-3 py-2 rounded text-sm flex items-center gap-1.5 shrink-0 font-medium"
                     style={{ background: panelDark, color: panelDarkInk }}
+                    disabled={running}
                     onClick={onPickInput}
                   >
                     <FolderInput size={14} /> Pick
@@ -303,7 +278,7 @@ export default function PeakTracer() {
                     type="text"
                     readOnly
                     value={outputDir}
-                    placeholder="Auto-set to parent of input\u2026"
+                    placeholder="Select an output folder"
                     className="flex-1 px-3 py-2 text-sm rounded border font-mono"
                     style={{ borderColor: border, color: outputDir ? ink : muted, background: "#EBEAE6" }}
                   />
@@ -311,11 +286,12 @@ export default function PeakTracer() {
                     type="button"
                     className="px-3 py-2 rounded text-sm flex items-center gap-1.5 shrink-0 font-medium"
                     style={{ background: panelDark, color: panelDarkInk }}
+                    disabled={running}
                     onClick={onPickOutput}
                   >
                     <FolderOutput size={14} /> Pick
                   </button>
-                  {outputDir && (
+                  {outputDir && okCount > 0 && (
                     <button
                       type="button"
                       className="px-2 py-2 rounded text-sm flex items-center gap-1 shrink-0"
@@ -330,39 +306,28 @@ export default function PeakTracer() {
               </div>
             </section>
 
-            {/* ---- 3. SETTINGS (2-mode toggle + engine button for advanced params) ---- */}
+
             <section>
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-base font-bold tracking-wide" style={{ color: ink }}>
-                3. Settings
+                3. Workflow
               </h2>
-              <button
-                type="button"
-                className="p-1.5 rounded"
-                title="Advanced processing parameters"
-                style={{ color: muted, background: inputBg, border: `1px solid ${border}` }}
-                onClick={() => setShowAdvanced(true)}
-              >
-                <SettingsIcon size={16} />
-              </button>
             </div>
             <div className="flex flex-col gap-2">
-              <ModeCard
+              <ModeCard disabled={running}
                 selected={settings.mode === "with_preprocess"}
                 onClick={() => { persistMode("with_preprocess"); setSettings((s) => ({ ...s, mode: "with_preprocess" })); }}
                 title="Preprocessing + PT"
                 steps={[
-                  "Strips well-ID from .seq",
-                  "Converts .seq to .fa",
-                  "Renames files",
-                  "Runs PT",
+                  "Use companion names for output files",
+                  "Run PT on the original traces",
                 ]}
               />
-              <ModeCard
+              <ModeCard disabled={running}
                 selected={settings.mode === "pt_only"}
                 onClick={() => { persistMode("pt_only"); setSettings((s) => ({ ...s, mode: "pt_only" })); }}
                 title="PT only"
-                steps={["Runs PT"]}
+                steps={["Run PT without companion naming"]}
               />
             </div>
             </section>
@@ -377,7 +342,7 @@ export default function PeakTracer() {
                   {inputFiles.length === 0
                     ? "Pick an input folder to enable."
                     : running
-                    ? `Processing ${doneCount + 1} of ${inputFiles.length}\u2026`
+                    ? `Processing ${Math.min(doneCount + 1, inputFiles.length)} of ${inputFiles.length}\u2026`
                     : doneCount > 0
                     ? `Done \u2014 ${okCount} ok, ${errCount} failed, ${inputFiles.length - doneCount} skipped.`
                     : `Ready \u2014 ${inputFiles.length} file${inputFiles.length === 1 ? "" : "s"} to process.`}
@@ -441,7 +406,7 @@ export default function PeakTracer() {
                   <div
                     className="grid items-center gap-2 px-3 py-2 text-xs font-bold uppercase tracking-wide sticky top-0 z-10"
                     style={{
-                      gridTemplateColumns: "1fr 64px 64px 60px 60px 80px",
+                      gridTemplateColumns: "minmax(0, 1fr) 56px 64px 54px 40px 82px",
                       color: ink,
                       background: "#F5E0D3",
                       borderBottom: `1px solid ${border}`,
@@ -452,23 +417,22 @@ export default function PeakTracer() {
                     <div className="text-right">Mean QV</div>
                     <div className="text-right">Min QV</div>
                     <div className="text-right">N&apos;s</div>
-                    <div className="text-right">Extended</div>
+                    <div className="text-right" title="Whether the late-read neural correction changed this trace">Late model</div>
                   </div>
 
-                  {/* v1.7 Phase 4.4: 4K laptop verification.
-                      v1.6 used a fixed 625px maxHeight tuned for 1080p.
-                      On 4K (2560x1440) that looked small. Use a vh-based
-                      floor that keeps the 18-rows-visible behavior on
-                      1080p (~625px at 900vh) but scales with viewport.
-                      Ed to verify on actual 4K hardware (carry-over C4). */}
                   <div
                     className="overflow-y-auto"
                     style={{ maxHeight: "min(625px, 70vh)" }}
                   >
                     {/* File rows */}
                     {results.map((r, i) => {
-                      const extBasesAdded = r.extBasesAdded ?? r.qc?.ext_bases_added ?? 0;
-                      const extended = r.extended || extBasesAdded > 0;
+                      const modelStatus = {
+                        applied: "Applied",
+                        short: "Short read",
+                        no_quality_streak: "Low quality",
+                        duplicate_positions: "Duplicate",
+                        protected: "Protected",
+                      }[r.context] || "—";
                       const qvMean = r.qc?.qv_mean;
                       const lowestQv = r.qc?.lowest_qv;
                       const nCount = r.qc?.n_count;
@@ -487,7 +451,7 @@ export default function PeakTracer() {
                           key={r.name + i}
                           className="grid items-center gap-2 px-3 py-2 text-xs"
                           style={{
-                            gridTemplateColumns: "1fr 64px 64px 60px 60px 80px",
+                            gridTemplateColumns: "minmax(0, 1fr) 56px 64px 54px 40px 82px",
                             borderTop: i === 0 ? "none" : `1px solid ${border}`,
                           }}
                         >
@@ -515,11 +479,8 @@ export default function PeakTracer() {
                           >
                             {nCount != null ? nCount : "\u2014"}
                           </div>
-                          <div
-                            className="text-right font-mono"
-                            style={{ color: extended ? teal : muted, fontWeight: extended ? 600 : 400 }}
-                          >
-                            {extended ? `+${extBasesAdded}` : "\u2014"}
+                          <div className="text-right font-medium" style={{ color: r.context === "applied" ? teal : muted }}>
+                            {modelStatus}
                           </div>
                         </div>
                       );
@@ -551,193 +512,17 @@ export default function PeakTracer() {
                         </div>
                       </div>
 
-        {showAdvanced && (
-          <AdvModal
-            adv={adv}
-            onChange={setAdvField}
-            onClose={() => setShowAdvanced(false)}
-          />
-        )}
                     </div>
                   );
                 }
 
-// ---------- Advanced parameters popup (modal) ----------
-function AdvModal({ adv, onChange, onClose }) {
-  // Group definitions. Each field has a key (state field name), label, type
-  // (bool/int/float), and optional hint text. The onChange handler receives
-  // (key, value) and updates the adv state in the parent.
-  const groups = [
-    {
-      title: "Peak resolution",
-      fields: [
-        { key: "resolvePeaks", label: "Resolve overlapping peaks", type: "bool" },
-        { key: "resolutionStrength", label: "Resolution strength", type: "float", hint: "0 to 0.95; default 0.80" },
-        { key: "resolutionIterations", label: "Resolution iterations", type: "int" },
-        { key: "peakWidth", label: "Minimum peak width (base units)", type: "float", hint: "Rounds narrow peaks; default 0.24" },
-        { key: "noiseRegularization", label: "Noise regularization", type: "float", hint: "Measured local noise multiplier; default 1" },
-        { key: "recallLowQuality", label: "Experimental low-quality substitutions", type: "bool" },
-      ],
-    },
-    {
-      title: "Signal processing",
-      fields: [
-        { key: "baselineSmooth", label: "Baseline smoothing",    type: "bool" },
-        { key: "doSmooth",       label: "Trace smoothing",       type: "bool" },
-        { key: "smoothWindow",   label: "Smoothing window (samples)", type: "int" },
-        { key: "setAbiLimits",   label: "Write sequence clear range", type: "bool" },
-      ],
-    },
-    {
-      title: "Filenames & QC",
-      fields: [
-        { key: "stripWellId",     label: "Strip well-ID from .ab1 names", type: "bool" },
-        { key: "skipShorterThan", label: "Skip traces shorter than (bases)", type: "int" },
-      ],
-    },
-    {
-      title: "Leader-base drop",
-      fields: [
-        { key: "leadDropEnabled", label: "Drop low-QV leader bases", type: "bool", hint: "off by default; retains the original first base" },
-        { key: "leadDropQv",      label: "Leader-drop QV threshold", type: "int" },
-      ],
-    },
-  ];
 
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(15, 26, 35, 0.55)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 100,
-      }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          background: paper,
-          borderRadius: 10,
-          border: `1px solid ${border}`,
-          boxShadow: "0 20px 50px rgba(0,0,0,0.25)",
-          width: "min(560px, 92vw)",
-          maxHeight: "85vh",
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <div
-          className="flex items-center justify-between px-5 py-3 border-b"
-          style={{ borderColor: border }}
-        >
-          <h3 className="text-lg font-bold" style={{ color: ink }}>
-            Advanced processing parameters
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="text-xl leading-none px-2"
-            style={{ color: muted }}
-          >
-            {"\u00d7"}
-          </button>
-        </div>
-
-        <div className="overflow-y-auto px-5 py-4" style={{ flex: 1 }}>
-          <div
-            className="rounded-md p-3 mb-4 text-xs"
-            style={{
-              background: "#FFF8E1",
-              color: "#7A5A00",
-              border: "1px solid #E0C36F",
-            }}
-          >
-            These settings apply to the next run. Peak resolution changes the measured trace;
-            quality scores retain the original caller's confidence. Experimental substitutions
-            are off by default.
-          </div>
-
-          {groups.map((g) => (
-            <div key={g.title} className="mb-5">
-              <h4
-                className="text-sm font-semibold uppercase tracking-wide mb-2"
-                style={{ color: panelDark }}
-              >
-                {g.title}
-              </h4>
-              <div className="flex flex-col gap-2">
-                {g.fields.map((f) => (
-                  <label
-                    key={f.key}
-                    className="flex items-center justify-between gap-3 text-sm py-1"
-                    style={{ color: ink }}
-                  >
-                    <span className="flex-1">
-                      {f.label}
-                      {f.hint && (
-                        <span className="block text-[11px] mt-0.5" style={{ color: muted }}>
-                          {f.hint}
-                        </span>
-                      )}
-                    </span>
-                    {f.type === "bool" ? (
-                      <input
-                        type="checkbox"
-                        checked={!!adv[f.key]}
-                        onChange={(e) => onChange(f.key, e.target.checked)}
-                        style={{ accentColor: panelDark, width: 18, height: 18 }}
-                      />
-                    ) : (
-                      <input
-                        type="number"
-                        step={f.type === "float" ? "0.1" : "1"}
-                        value={adv[f.key]}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          const num = f.type === "float" ? parseFloat(v) : parseInt(v, 10);
-                          onChange(f.key, Number.isNaN(num) ? 0 : num);
-                        }}
-                        className="px-2 py-1 rounded border font-mono text-sm w-24 text-right"
-                        style={{ borderColor: border, color: ink, background: "#EBEAE6" }}
-                      />
-                    )}
-                  </label>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div
-          className="flex justify-end gap-2 px-5 py-3 border-t"
-          style={{ borderColor: border, background: "#EBEAE6" }}
-        >
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded text-sm font-medium"
-            style={{ border: `1px solid ${border}`, background: paper, color: ink }}
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-                // ---------- Mode card (compact mode selector) ----------
-function ModeCard({ selected, onClick, title, steps }) {
+function ModeCard({ disabled, selected, onClick, title, steps }) {
   return (
     <button
       type="button"
+      disabled={disabled}
+      aria-pressed={selected}
       onClick={onClick}
       className="text-left p-3 rounded-lg border-2 transition-colors"
       style={{

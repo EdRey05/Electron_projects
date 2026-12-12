@@ -10,10 +10,6 @@ from scipy.ndimage import gaussian_filter1d, percentile_filter, median_filter
 from scipy.signal import find_peaks, peak_widths, savgol_filter
 
 
-# Keep the exact v1.8 primitive available for historical regression fixtures.
-from .resolution_v18 import _restore
-
-
 def _recover(observed, sigma, iterations, noise):
     """Damped nonnegative inverse with an additive noise floor in the ratio."""
     floor=max(float(noise),float(np.percentile(observed,95))*.002,1e-6)
@@ -27,10 +23,11 @@ def _recover(observed, sigma, iterations, noise):
     return np.maximum(estimate,0)
 
 
-def resolve_channels(trace, args):
-    if getattr(args,'resolution_model','v19')=='v18':
-        from .resolution_v18 import resolve_channels as legacy
-        return legacy(trace,args)
+def condition_channels(trace):
+    """Fixed signal conditioning used to generate the context model's inputs."""
+    strength = 0.80
+    iterations = 40
+    peak_width = 0.24
     signal=np.array([trace.channels[k] for k in range(9,13)],float)
     detail=signal-savgol_filter(signal,min(7,signal.shape[1]//2*2-1),2,axis=1) if signal.shape[1]>=7 else signal*0
     noise_floor=max(.1,1.4826*float(np.median(np.abs(detail-np.median(detail)))))
@@ -38,13 +35,10 @@ def resolve_channels(trace, args):
     if len(positions)<20:return {k:signal[k-9] for k in range(9,13)},{'resolved':False,'reason':'too few anchors'}
     spacing=float(np.median(np.diff(positions)))
     baseline_window=max(31,int(spacing*25)|1)
-    if args.baseline_smooth:
-        signal-=percentile_filter(signal,5,size=(1,baseline_window),mode='reflect')
+    signal-=percentile_filter(signal,5,size=(1,baseline_window),mode='reflect')
     signal=np.maximum(signal,0)
-    if args.do_smooth and signal.shape[1]>=args.smooth_window:
-        signal=np.maximum(savgol_filter(signal,args.smooth_window,2,axis=1),0)
-    if not args.resolve_peaks or args.resolution_strength==0:
-        return {k:signal[k-9] for k in range(9,13)},{'resolved':False,'reason':'disabled'}
+    if signal.shape[1]>=7:
+        signal=np.maximum(savgol_filter(signal,7,2,axis=1),0)
     # Include acquisition margins, maintaining the spacing trend at either end.
     base_x=np.arange(len(positions),dtype=float)
     knots=np.r_[0,positions[positions>0],trace.n_scans-1]
@@ -79,23 +73,21 @@ def resolve_channels(trace, args):
         fwhm=float(np.median(width_y[nearest]))
         observed_sigma=fwhm/2.355
         # Leave finite width: a fully inverted impulse train would misrepresent evidence.
-        kernel_sigma=max(.35,observed_sigma*args.resolution_strength)
-        kernel_sigma=min(kernel_sigma,getattr(args,'kernel_cap',8.))
+        kernel_sigma=max(.35,observed_sigma*strength)
+        kernel_sigma=min(kernel_sigma,8.)
         sigmas.append(kernel_sigma)
         w=np.maximum(np.hanning(hi-lo),1e-4)
-        target_sigma=getattr(args,'peak_width',.24)*samples_per_base
-        if getattr(args,'adaptive_peak_width',True) and target_sigma>0:
-            remaining_sigma=observed_sigma*np.sqrt(max(0.,1-args.resolution_strength**2))
+        target_sigma=peak_width*samples_per_base
+        if target_sigma>0:
+            remaining_sigma=observed_sigma*np.sqrt(max(0.,1-strength**2))
             target_sigma=np.sqrt(max(target_sigma**2-remaining_sigma**2,(.04*samples_per_base)**2))
-        local_noise=noise_floor
-        if getattr(args,'local_noise',True):
-            start_scan=int(scan_grid[lo]);end_scan=min(trace.n_scans,int(scan_grid[hi-1])+1)
-            local_detail=detail[:,start_scan:end_scan]
-            local_noise=max(.1,1.4826*float(np.median(np.abs(local_detail-np.median(local_detail)))))
+        start_scan=int(scan_grid[lo]);end_scan=min(trace.n_scans,int(scan_grid[hi-1])+1)
+        local_detail=detail[:,start_scan:end_scan]
+        local_noise=max(.1,1.4826*float(np.median(np.abs(local_detail-np.median(local_detail)))))
         local_noise_levels.append(local_noise);rounding_sigmas.append(target_sigma/samples_per_base)
         for ch in range(4):
-            latent=_recover(measured[ch,lo:hi],kernel_sigma,args.resolution_iterations,
-                            local_noise*getattr(args,'noise_regularization',1.))
+            latent=_recover(measured[ch,lo:hi],kernel_sigma,iterations,
+                            local_noise)
             finite=gaussian_filter1d(latent,target_sigma,mode='reflect') if target_sigma>0 else latent
             total[ch,lo:hi]+=finite*w
         weights[lo:hi]+=w
@@ -103,9 +95,9 @@ def resolve_channels(trace, args):
     out={k:np.interp(np.arange(trace.n_scans),scan_grid,restored[k-9]) for k in range(9,13)}
     return out,{'resolved':True,'method':'noise-regularized inverse with finite-width reconvolution',
                 'width_anchors':len(width_x),'median_kernel_sigma_base':float(np.median(sigmas)/samples_per_base),
-                'strength':args.resolution_strength,'iterations':args.resolution_iterations,
-                'target_peak_sigma_base':getattr(args,'peak_width',.24),'measured_noise_floor':noise_floor,
+                'strength':strength,'iterations':iterations,
+                'target_peak_sigma_base':peak_width,'measured_noise_floor':noise_floor,
                 'median_local_noise':float(np.median(local_noise_levels)),
                 'median_rounding_sigma_base':float(np.median(rounding_sigmas)),
-                'noise_regularization':getattr(args,'noise_regularization',1.),
-                'model':'v19'}
+                'noise_regularization':1.,
+                'model':'context-v3'}

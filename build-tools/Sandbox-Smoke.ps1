@@ -302,13 +302,13 @@ assert '12345' in texts.replace(' ', ''), repr(texts)
 import sys, unittest
 sys.path.insert(0, sys.argv[1])
 suite = unittest.defaultTestLoader.discover(sys.argv[2], pattern='test_*.py')
-assert suite.countTestCases() == 18, 'Expected all synthetic AB1 contracts'
+assert suite.countTestCases() == 27, 'Expected AB1, evidence and neural model contracts'
 result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2).run(suite)
 sys.exit(0 if result.wasSuccessful() else 1)
 '@ | Set-Content C:\SmokeFixtures\run_contracts.py -Encoding UTF8
             & $python -I C:\SmokeFixtures\run_contracts.py $pythonApp C:\TestRunner\peak-tests 2>&1 | Out-File C:\TestExport\peaktrace-contracts.txt
             if ($LASTEXITCODE -ne 0) {throw 'Packaged synthetic AB1 contract tests failed.'}
-            $result.checks += 'packaged-synthetic-ab1-contracts-18-passed'
+            $result.checks += 'packaged-peak-v3-model-and-ab1-contracts-passed'
             $result.checks += 'peaktrace-backend-cli-started'
         }
         if ($recipe.app -eq '005_KM_Plotter') {

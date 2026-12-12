@@ -25,7 +25,7 @@ One Node/npm toolchain and the npm/Electron/packager/Python-download/wheel cache
 
 ## Release contract
 
-Every app has package.json, a committed package-lock.json, and electron-builder.json extending the shared base. App IDs remain stable. The version in package.json is authoritative and must match the root lockfile metadata. Current versions reconcile Hub's previous package metadata with its 2.0 Git release history and graduate Peak's 2.0.0-dev label to 2.0.1.
+Every app has package.json, a committed package-lock.json, and electron-builder.json extending the shared base. App IDs remain stable. The version in package.json is authoritative and must match the root lockfile metadata. Peak Tracer 3.0.0 includes a fixed model resource and uses the existing NumPy and SciPy runtime. See the [Peak build checklist](../004_Peak_Tracer/BUILD.md).
 
 Common commands run inside the prepared build guest:
 
@@ -63,7 +63,7 @@ Tests run offline in a fresh guest without build tools. The command prints the t
 
 For unattended validation of every artifact in a completed batch, use `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-tools\Test-Apps.ps1 -BuildOutput <run-directory>\output`. It runs fresh guests sequentially, stops its owned guest after each result, and writes TEST_RESULTS.json under the test root. Override `-TestRoot` to keep evidence with a particular release.
 
-Checks include FileSync database/copy, Binding XLSX/alignment, Hub native catalog/headless label, GenBank, DOCX/ZIP and OCR processing, Peak Python/CLI plus build-time synthetic AB1 contract tests, and KM fixture analysis/Excel export. Production datasets and every Hub workflow still require user acceptance. The build report must distinguish build success from runtime and acceptance coverage.
+Checks include FileSync database/copy, Binding XLSX/alignment, Hub native catalog/headless label, GenBank, DOCX/ZIP and OCR processing, Peak Python/CLI plus 27 model, synthetic AB1 and evidence tests against the packaged modules, and KM fixture analysis/Excel export. Production datasets and every Hub workflow still require user acceptance. The build report must distinguish build success from runtime and acceptance coverage.
 
 ## Add another app
 

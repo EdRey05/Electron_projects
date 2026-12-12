@@ -168,11 +168,11 @@ Explore METABRIC clinical and matched RNA-expression data. Preview survival endp
 
 **Summary**
 
-**Process Sanger AB1 chromatograms in local batches, with per-read results and quality information.** Select input and output folders, choose preprocessing plus trace processing or processing alone, and follow each read in the run log. The app resolves overlapping measured peaks, preserves raw acquisition evidence and inherited caller quality scores, and writes processed AB1 files, sequence exports and provenance records.
+**Peak Tracer 3.0.0 processes local batches of Sanger AB1 files.** Choose **Preprocessing + PT** for companion naming or **PT only** for AB1 filenames. Both use the same fixed processor. Eligible late regions receive a neural correction within calls 801-1000.
 
-Review base counts, mean and minimum quality, ambiguous calls and reported extensions in one table. Advanced settings expose peak resolution, smoothing and naming controls. Original input files remain unchanged, and the portable Windows folder includes the runtimes needed to work offline. Signal processing does not establish improved sequencing accuracy; quality scores retain the original caller's confidence, and experimental features require validation on representative reads.
+The run log shows per-read model status, base counts and inherited quality scores. Output includes processed AB1 files, sequence exports and a manifest identifying the model. Original files stay unchanged.
 
-Preprocessing checks output names, uses supported companion headers and removes well-ID suffixes. Advanced controls adjust resolution strength, iterations, peak width and smoothing. Sequence exports use the computed clear range by default, and processed AB1 files are reread to verify that calls, positions and quality values match the computed results.
+This internal comparison version preserves input calls and QVs. It can reduce secondary peaks. Review ambiguous regions alongside the source before making QC decisions.
 
 </div>
 <div class="right-column-65" markdown="1">
@@ -181,7 +181,7 @@ Preprocessing checks output names, uses supported companion headers and removes 
 
 <div class="center-text" markdown="1">
 
-[Watch the MP4](Images_GIFs_Videos/004_Peak_Tracer.mp4) · [App instructions and scientific notes](https://github.com/EdRey05/Electron_projects/tree/main/004_Peak_Tracer)
+[Watch the v2.0.2 MP4](Images_GIFs_Videos/004_Peak_Tracer.mp4) · [App instructions and scientific notes](https://github.com/EdRey05/Electron_projects/tree/main/004_Peak_Tracer)
 
 </div>
 </div>
@@ -195,7 +195,7 @@ Preprocessing checks output names, uses supported companion headers and removes 
 1. Choose a folder containing `.ab1` traces.
 2. Choose a separate, fresh output folder; input files should remain unchanged.
 3. Select preprocessing plus PT, or **PT only**, according to your input naming/workflow.
-4. Review the settings and run the batch.
+4. Run the batch and check the Late model column.
 5. Inspect each file's status, QC values, processing log, and generated outputs.
 
 </div>
@@ -203,7 +203,7 @@ Preprocessing checks output names, uses supported companion headers and removes 
 
 **In the demo**
 
-Process 68 paired reads from Sample 5, plate 2. Choose the input and a separate output folder, keep **Preprocessing + PT** and the default parameters, run the complete batch, then scroll through per-read QC results. The original sample files remain unchanged. This demonstrates the local workflow, not a benchmark of sequencing accuracy; the real sample files are not distributed with the public recording.
+The earlier v2.0.2 recording shows 68 paired reads from Sample 5, plate 2. The v3 interface removes the advanced tuning controls. Choose the input and a separate output folder, keep **Preprocessing + PT**, run the complete batch, then scroll through per-read QC results. The original sample files remain unchanged. This demonstrates the local workflow, not a benchmark of sequencing accuracy; the real sample files are not distributed with the public recording.
 
 </div>
 </div>

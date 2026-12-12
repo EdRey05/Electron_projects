@@ -4,13 +4,11 @@ Features refer to source call indices. Models fit original analyzed signal,
 never a reference or PT output. Fitted-model BIC differences are descriptive:
 residuals are correlated and the Gaussian family is approximate.
 """
-from copy import copy
 from functools import lru_cache
 import numpy as np
 from scipy.ndimage import percentile_filter
 from scipy.signal import savgol_filter
 from scipy.optimize import least_squares
-from .resolution import resolve_channels
 
 
 def _signal(channels, spacing):
@@ -133,16 +131,10 @@ def fit_pair(signal,left,right):
                 width_boundary=bool(any(abs(w-bound)<1e-4 for w in (single.x[2],double.x[4]) for bound in (.20,1.10))))
 
 
-def measure_evidence(trace,resolved,args,stability=True):
+def measure_evidence(trace,resolved,args):
     positions=np.asarray(trace.ploc_in);unique=np.unique(positions)
     spacing=float(np.median(np.diff(unique))) if len(unique)>1 else 1.
     original=_signal(trace.channels,spacing);enhanced=_signal(resolved,spacing)
-    variants=[];strengths=[]
-    if stability and len(unique)>=20 and args.resolve_peaks and args.resolution_strength>0:
-        for strength in sorted({max(0.,args.resolution_strength-.05),min(.95,args.resolution_strength+.05)}):
-            if strength==args.resolution_strength:continue
-            config=copy(args);config.resolution_strength=strength
-            channels,_=resolve_channels(trace,config);variants.append(_signal(channels,spacing));strengths.append(strength)
     rows=[];pairs=[];sequence=bytes(trace.pb_in).decode('ascii')
     for i,(base,p) in enumerate(zip(sequence,positions)):
         p=int(p);lo=max(0,i-3);hi=min(len(positions),i+4);gaps=np.diff(positions[lo:hi]);positive=gaps[gaps>0]
@@ -152,14 +144,9 @@ def measure_evidence(trace,resolved,args,stability=True):
             row.update(available=False,reason='ambiguous base or duplicate neighboring positions');rows.append(row);continue
         ch=trace.channel_of_base[base]-9
         before=_features(original,ch,p,d);after=_features(enhanced,ch,p,d)
-        varied=[_features(v,ch,p,d) for v in variants]
-        crests=[after['crest_offset_base']]+[v['crest_offset_base'] for v in varied]
-        ratios=[v['competitor_ratio'] for v in [after]+varied if v['competitor_ratio'] is not None]
         row.update(available=True,spacing_ratio=float(max(positive)/min(positive)) if len(positive) else None,
-                   original=before,resolved=after,stability_measured=bool(varied),
-                   crest_span_base=float(max(crests)-min(crests)) if varied else None,
-                   competitor_ratio_span=float(max(ratios)-min(ratios)) if varied and ratios else None,
-                   dominant_dye_changed=bool(any(v['dominant_dye']!=after['dominant_dye'] for v in varied)) if varied else None)
+                   original=before,resolved=after,
+                   dominant_dye_changed=before['dominant_dye']!=after['dominant_dye'])
         rows.append(row)
         if i+1<len(sequence) and sequence[i+1]==base and positions[i+1]>p:
             right=int(positions[i+1]);isolated=(i==0 or sequence[i-1]!=base) and (i+2==len(sequence) or sequence[i+2]!=base)
@@ -171,10 +158,9 @@ def measure_evidence(trace,resolved,args,stability=True):
             pair['resolved_fit']=fit_pair(enhanced[ch],p,right) if isolated else dict(available=False,reason='longer repeat run requires a joint model')
             pairs.append(pair)
     available=[r for r in rows if r['available']]
-    return dict(schema='peaktrace-native-evidence-v1',coordinate_system='source analyzed samples; zero-based source call indices',
+    return dict(schema='peaktrace-native-evidence-v2',coordinate_system='source analyzed samples; zero-based source call indices',
                 meaning='Diagnostic measurements only; not calibrated quality scores or basecall corrections',
                 hypothesis_family='Grid-initialized continuous Gaussian fits with shared double width; delta BIC is descriptive, not a probability',
-                stability_strengths=strengths,
                 summary=dict(source_bases=len(rows),measured_bases=len(available),same_base_pairs=len(pairs),
                     modeled_pairs=sum(p['original_fit']['available'] for p in pairs),
                     unstable_dominant_dyes=sum(r['dominant_dye_changed'] is True for r in available)),

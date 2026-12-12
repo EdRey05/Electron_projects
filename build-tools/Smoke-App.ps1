@@ -19,7 +19,7 @@ if ($App -eq '004_Peak_Tracer') {
     $tests = Join-Path $runnerDir 'peak-tests'
     New-Item -ItemType Directory -Path $tests -Force | Out-Null
     $sourceTests = Join-Path (Split-Path $PSScriptRoot -Parent) "$App\python-app\tests"
-    foreach ($name in @('test_analysis_contract.py','test_evidence.py')) {Copy-Item (Join-Path $sourceTests $name) $tests}
+    foreach ($name in @('test_v3_contract.py','test_v3_evidence.py','test_v3_model.py')) {Copy-Item (Join-Path $sourceTests $name) $tests}
 }
 @{app=$App;artifact=[IO.Path]::GetFileName($exe);inputName=$inputName;sha256=(Get-FileHash $exe -Algorithm SHA256).Hash} | ConvertTo-Json | Set-Content (Join-Path $runnerDir 'test-recipe.json') -Encoding UTF8
 function XmlText([string]$value) { [Security.SecurityElement]::Escape($value) }

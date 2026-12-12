@@ -7,7 +7,9 @@ dist
 .env
 .env.*
 coverage
-tests
+/tests/
+python-app/tests/*
+!python-app/tests/test_v3_*.py
 docs
 build
 release

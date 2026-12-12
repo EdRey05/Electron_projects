@@ -1,7 +1,0 @@
-{
-  "name": "peak-tracer",
-  "version": "1.6.2",
-  "main": "electron/main.js",
-  "author": "EdRey05",
-  "license": "UNLICENSED"
-}

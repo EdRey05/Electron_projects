@@ -4,16 +4,15 @@
 // Development: expects Vite dev server at http://localhost:5173.
 //
 // Responsibilities:
-//   - Folder/file picker dialogs (input raw/, output parent).
+//   - Folder/file picker dialogs (input and output).
 //   - Enumerate .ab1 files in the input folder.
-//   - Spawn the bundled python-app/peaktrace_core.py CLI per file.
+//   - Spawn the bundled python-app/peaktrace_core.py CLI per batch.
 //   - Stream progress + per-file results back to the renderer via IPC events.
 
 const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { spawn } = require("child_process");
-const { advancedDefaults, advancedArgs } = require("./parameters");
 
 const runtime = require(app.isPackaged
   ? path.join(process.resourcesPath, 'build-common', 'runtime.cjs')
@@ -99,41 +98,22 @@ ipcMain.handle("fs:listAb1", async (_evt, folder) => {
 
 // ---- IPC: run peaktrace_core on a batch ----
 
-ipcMain.handle("peaktrace:runBatch", async (event, { inputDir, outputDir, settings, adv }) => {
+ipcMain.handle("peaktrace:runBatch", async (event, { inputDir, outputDir, settings }) => {
   const py = pythonExePath();
   const script = peaktraceScriptPath();
 
   if (!fs.existsSync(script)) {
-    return { ok: false, error: `peaktrace_core.py not found at ${script}. Run python-app setup.` };
+    return { ok: false, error: `peaktrace_core.py not found at ${script}. Verify the application files.` };
   }
 
-  // v1.6 single PT pipeline: always run the full v1.5 processing. No mode
-  // toggle for the PT processing itself — RP/Full/Passthrough confusion was
-  // removed in v1.6. The only mode toggle is preprocessing (with/without
-  // the .bat equivalent your team runs between Seq7 and PT).
-  settings = settings || {};
-  const mode = (settings.mode || "with_preprocess").toLowerCase();
-
+  const mode = settings?.mode;
+  if (mode !== "with_preprocess" && mode !== "pt_only") {
+    return { ok: false, error: "Select a processing workflow." };
+  }
   const args = [
-    script,
-    "--input-dir", inputDir,
-    "--output-dir", outputDir,
+    script, "--input-dir", inputDir, "--output-dir", outputDir,
+    mode === "pt_only" ? "--no-preprocess" : "--preprocess",
   ];
-
-  // Output toggles (what the v1.6 UI exposes)
-  if (settings.emitSeq !== false) args.push("--emit-seq");
-  else args.push("--no-emit-seq");
-  if (settings.filenameSuffix) args.push("--filename-suffix", settings.filenameSuffix);
-
-  // Preprocessing toggle (the v1.6 2-mode UI choice)
-  if (mode === "pt_only") args.push("--no-preprocess");
-  else args.push("--preprocess");
-
-  try {
-    args.push(...advancedArgs({ ...advancedDefaults, ...adv }));
-  } catch (error) {
-    return { ok: false, error: error.message };
-  }
 
   return new Promise((resolve) => {
     const child = spawn(py, args, { windowsHide: true });

@@ -1,66 +1,46 @@
-# Peak Tracer v2.0.2
+# Peak Tracer 3.0.0
 
-> Portable builds follow the [shared build manual](../build-tools/README.md). From the repository root run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-tools\Build-Apps.ps1 -Apps 004_Peak_Tracer`. All dependency installation runs in Windows Sandbox. End users extract the folder ZIP and double-click the EXE; Node and Python are bundled. Preserve `data/` when updating.
+Process Seq7 Sanger chromatograms locally with a fixed late-read neural correction. This is the internal comparison baseline for paired plate testing. Keep the original reads and compare the output alongside the existing reference workflow before relying on it for QC.
 
-**Process Sanger AB1 chromatograms in local batches, with per-read results and quality information.** Select input and output folders, choose preprocessing plus trace processing or processing alone, and follow each read in the run log. The app resolves overlapping measured peaks, preserves raw acquisition evidence and inherited caller quality scores, and writes processed AB1 files, sequence exports and provenance records.
+## Run a batch
 
-Review base counts, mean and minimum quality, ambiguous calls and reported extensions in one table. Advanced settings expose peak resolution, smoothing and naming controls. Original input files remain unchanged, and the portable Windows folder includes the runtimes needed to work offline. Signal processing does not establish improved sequencing accuracy; quality scores retain the original caller's confidence, and experimental features require validation on representative reads.
+1. Select the folder of Seq7 `.ab1` files. Only files directly inside it are read.
+2. Accept the suggested sibling folder ending in `_PT_3.0.0` or choose a fresh destination. Input files stay in place.
+3. Choose **Preprocessing + PT** to use matching `.fa`, `.fasta` or naming `.txt` headers for output names. Choose **PT only** to use the AB1 filenames without reading naming headers. Both strip a final well suffix such as `_A01` by default. Conflicting names stop the batch before processing.
+4. Select **Run Peak Tracer**. Check individual errors and the **Late model** column. Compare possible mixed peaks to the original trace.
 
-Preprocessing checks output names, uses supported companion headers and removes well-ID suffixes. Advanced controls adjust resolution strength, iterations, peak width and smoothing. Sequence exports use the computed clear range by default, and processed AB1 files are reread to verify that calls, positions and quality values match the computed results.
+Both workflows use the same processor. There is no engine selector or tuning panel. The [earlier workflow recording](../Images_GIFs_Videos/004_Peak_Tracer.mp4) shows v2.0.2 and its former controls.
 
-## Demo
+## Reading the output
 
-The [recording](../Images_GIFs_Videos/004_Peak_Tracer.mp4) processes 68 paired AB1/SEQ reads from Sample 5, plate 2, using **Preprocessing + PT** and the default parameters. It shows folder selection, the complete processing interval and scrolling through the resulting QC table. The copper-and-graphite theme separates the app from the white catalog page while keeping text and controls readable.
+- **AB1** carries the processed signal in DATA9–12. Raw DATA1–4 stay unchanged. The processor uses the complete second call set when available, otherwise the first. Both output call sets carry the selected input bases, positions and QVs. Existing edits in the other call set are not merged. Duplicate call coordinates are retained and prevent neural correction.
+- **SEQ** contains the input calls through the last 40-call window averaging at least Q9 by default. For shorter reads the full length is the window. A failing read can have an empty SEQ. The AB1 keeps the full call set. This reporting range is separate from neural eligibility.
+- **run_manifest.json** records version, source-code hash, model hash, effective options, file outcomes and neural status. Each processed AB1 also contains processing provenance in the custom PT18 tag, including a source checksum. Keep the manifest with its batch.
 
-Inputs remain unchanged and results go into a separate folder. The real sample files are kept locally and are not included in the repository. This workflow demonstration does not establish better basecalling accuracy. A reproducible offline recorder is available at [Record-PeakTracerDemo.ps1](../demo-tools/Record-PeakTracerDemo.ps1).
+| Late model | Meaning |
+|---|---|
+| Applied | At least one scan changed during neural correction. |
+| Short read | At most 810 input calls. |
+| Low quality | No streak of 50 consecutive input QVs strictly above 30. |
+| Duplicate | Repeated input call coordinates. |
+| Protected | No eligible scan changed after masking, rounding and winner checks. |
 
-See the [v1.9 plan](docs/v1.9/PLAN.md) and [v1.9 results](docs/v1.9/RESULTS.md) for adaptive peak rounding, two-plate comparisons, tuning records and known regressions. The [v1.8 validation](docs/v1.8/VALIDATION.md) remains available as the baseline. This is a trace
-resolution milestone; longer high-quality basecalling comparable to PeakTrace
-remains under development.
+These statuses describe the neural step. All reads still go through the initial signal conditioning and common display scaling.
 
-## Run the CLI
+## Processing and limits
 
-v2.0 remains open for development. TraceTuner integration was removed on
-15 September 2026; the app retains v1.9 signal processing and inherited Seq7 QVs.
-The [consolidated v2.0 working document](docs/v2.0/CURRENT_STATE.md) records the
-current implementation, evidence, resource locations and next experiments.
-Earlier plans/reports remain historical records, not current scoring instructions.
+The first stage estimates local peak width and noise, applies regularized deconvolution and rounds the restored peaks. The model needs this conditioned signal as well as the original. It applies a bounded correction within calls 801–1000 on eligible reads. It does not extend reads, reposition calls, substitute bases or recalibrate QVs. See [Model and validation](MODEL.md) for the weight identity, evidence and remaining risks.
 
-Use Python with the dependencies in `python-app/requirements.txt`:
+A clearer peak is not proof of a correct sequence. Important secondary signals can become smaller, and the reference processor sometimes leaves reads unchanged. Review ambiguous regions against the source. Keep the current QC process during comparison.
 
-```powershell
-python python-app/peaktrace_core.py --input-dir 'POST_SEQ7_FOLDER' --output-dir 'FRESH_OUTPUT_FOLDER' --no-preprocess
-```
+## Command line
 
-Omit `--no-preprocess` to derive output names from paired naming headers.
-Processing never modifies input files. Use a fresh output folder for each run.
-Default sequence export is plain text from the computed clear range; use
-`--seq-range full` for all calls or `--seq-format abi` for two filename headers.
-
-Add `--write-evidence` for the v2.0 native diagnostic experiment. It writes one
-`.evidence.json` per read with original/resolved signal features, strength
-sensitivity and isolated same-base pair fits. This is CLI-only, off by default,
-and adds computation and disk usage. It does not change the exported signals,
-basecalls or inherited QVs. Model preferences are not calibrated probabilities.
-See the [current evidence and next steps](docs/v2.0/CURRENT_STATE.md).
-
-`--help` lists supported settings. Resolution is enabled by default; experimental
-low-quality substitutions are disabled. Retired v1.7 calling options are rejected.
-
-## Verify
+From a prepared application folder, use its bundled Python. Omit `--no-preprocess` to use companion naming.
 
 ```powershell
-python -m unittest discover -s python-app/tests
-node --check electron/main.js
-node --check electron/parameters.js
+.\python-app\runtime\python.exe .\python-app\peaktrace_core.py --input-dir C:\Traces\Seq7 --output-dir C:\Traces\Comparison --no-preprocess
 ```
 
-The reproducible scripts under `python-app/experiments/` compare paired AB1 files,
-audit the written outputs, and exercise synthetic peak recovery. Plot generation
-additionally requires matplotlib. Dataset paths are supplied explicitly; no
-sample data or network services are required by the production processor.
+Use `--help` for export options. These include `--seq-range full`, `--no-strip-well-id`, `--write-qc-report` and `--write-evidence`. The evidence file is descriptive. It does not change the signal or infer Phred scores. Removed legacy processing options produce a command-line error.
 
-## Electron
-
-The interface and main process share validated advanced defaults. See `BUILD.md`
-for historical development details. The supported portable build and validation workflow is now [the shared Sandbox manual](../build-tools/README.md). This packaging release preserves the existing scientific pipeline and its documented experimental limits.
+[Windows build and offline verification](BUILD.md)

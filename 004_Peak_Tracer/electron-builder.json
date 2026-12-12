@@ -19,9 +19,11 @@
       "from": "python-app",
       "to": "python-app",
       "filter": [
-        "peaktrace/**/*",
+        "peaktrace/*.py",
+        "peaktrace/context.f32",
         "peaktrace_core.py",
         "requirements.txt",
+        "requirements.lock.txt",
         "runtime/**/*"
       ]
     },

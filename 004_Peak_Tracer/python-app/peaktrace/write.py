@@ -17,8 +17,12 @@ def write_ab1(out_path, trace, pb, qv, ploc, p1am=None, set_abi_limits=True,
         raise ValueError('Four equal-length analyzed channels required')
     n=len(channels[9])
     if (np.any(~np.isfinite(ploc)) or np.any(ploc!=np.rint(ploc)) or
-        np.any(ploc<0) or np.any(ploc>=n) or np.any(ploc>32767) or np.any(np.diff(ploc)<=0)):
-        raise ValueError('PLOC must be strictly increasing, in bounds and fit signed int16')
+        np.any(ploc<0) or np.any(ploc>=n) or np.any(ploc>32767) or np.any(np.diff(ploc)<0)):
+        raise ValueError('PLOC must be ordered, in bounds and fit signed int16')
+    if np.any(np.diff(ploc)==0) and not (
+            np.array_equal(ploc,trace.ploc_in) and np.array_equal(pb,trace.pb_in)
+            and np.array_equal(qv,trace.qv_in)):
+        raise ValueError('Duplicate coordinates may only be preserved unchanged')
     signal=np.array([channels[k] for k in range(9,13)],dtype=float)
     if not np.all(np.isfinite(signal)):raise ValueError('Non-finite analyzed signal')
     # One common gain preserves relative dye intensities. Gain never alters PCON.
