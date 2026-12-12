@@ -1,3 +1,11 @@
+function qualityVector(q, length) {
+  if (q == null || (Array.isArray(q) && !q.length)) return [];
+  if (!Array.isArray(q) || q.length !== length ||
+      q.some(v => v !== null && (!Number.isInteger(v) || v < 0 || v > 255))) {
+    throw Error('Expected one numeric quality or null per call');
+  }
+  return q;
+}
 /* Local ABIF reader and reference-coordinate alignment. */
 function parseAbi(buffer, name) {
   const view = new DataView(buffer), bytes = new Uint8Array(buffer);
@@ -30,7 +38,7 @@ function parseAbi(buffer, name) {
   for(let i=0;i<4;i++)channels[order[i]]=values('DATA'+(9+i),true);
   const length=channels.A.length;
   if(!seq.length||seq.length!==pos.length||pos.some((x,i)=>x>=length||(i&&x<=pos[i-1]))||Object.values(channels).some(y=>y.length!==length))throw Error('Inconsistent peak coordinates or channels');
-  return {name,seq,pos,q,channels};
+  return {name,seq,pos,q:qualityVector(q,seq.length),channels};
 }
 
 // Global alignment with linear gap cost. Store one byte of traceback per cell.

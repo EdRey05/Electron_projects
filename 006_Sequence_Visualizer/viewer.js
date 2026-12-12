@@ -1,14 +1,16 @@
 const el = id => document.getElementById(id);
 const inks = {A:'#00835f', C:'#245fba', G:'#282e37', T:'#ce394b'};
 const palette = ['#242528','#0072b2','#a3428e','#00815f','#cd4c00'];
+let appliedAlignment = true;
 let reads = [], visualOrder = [], ordered = [], cols = [];
 let charts = new Map(), selected = new Set(), dragged = null, loadId = 0;
 function bundle(t){
   const {name,sequence:seq,ploc:pos,qv:q,channels}=t;
-  if(typeof name!=='string'||typeof seq!=='string'||!seq.length||!Array.isArray(pos)||pos.length!==seq.length||!Array.isArray(q)||!channels)throw Error('Invalid review trace');
+  if(typeof name!=='string'||typeof seq!=='string'||!seq.length||!Array.isArray(pos)||pos.length!==seq.length||!channels)throw Error('Invalid review trace');
   const length=channels.A?.length;
   if(!length||Object.keys(inks).some(b=>!Array.isArray(channels[b])||channels[b].length!==length||!channels[b].every(Number.isFinite))||pos.some((v,i)=>!Number.isInteger(v)||v<0||v>=length||(i&&v<=pos[i-1])))throw Error('Invalid review trace samples or coordinates');
-  return {name,seq:seq.toUpperCase(),pos,q,channels};
+  return {name,seq:seq.toUpperCase(),pos,q:qualityVector(q,seq.length),
+    channels:Object.fromEntries(Object.keys(inks).map(key=>[key,channels[key]]))};
 }
 
 async function openFiles(event, append) {
@@ -41,6 +43,7 @@ async function openFiles(event, append) {
     el('reference').value = String(reads.indexOf(ref));
     ordered = order;
     cols = nextCols;
+    appliedAlignment = el('aligned').checked;
     if (!append) { el('scroll').value = 0; el('jump').value = 1; }
     render();
   } catch (error) {
@@ -51,10 +54,17 @@ function reference() { return reads[Number(el('reference').value)]; }
 function realign() {
   const ref = reference();
   if (!ref) return;
-  ordered = [ref,...reads.filter(read => read !== ref)];
-  try { cols = columns(ordered,el('aligned').checked); }
-  catch (error) {
-    cols = []; render(); el('status').textContent = error.message; return;
+  const candidate = [ref,...reads.filter(read => read !== ref)];
+  try {
+    const next = columns(candidate,el('aligned').checked);
+    ordered = candidate;
+    cols = next;
+    appliedAlignment = el('aligned').checked;
+  } catch (error) {
+    el('reference').value = String(reads.indexOf(ordered[0]));
+    el('aligned').checked = appliedAlignment;
+    el('status').textContent = error.message;
+    return;
   }
   el('scroll').value = 0;
   el('jump').value = 1;
@@ -314,8 +324,15 @@ el('start').onclick = () => { el('scroll').value = 0; draw(); };
 el('end').onclick = () => { el('scroll').value = el('scroll').max; draw(); };
 el('go').onclick = () => {
   if (!cols.length) return;
-  const k=Math.max(1,Math.min(ordered[0].seq.length,Number(el('jump').value)||1))-1;
-  el('scroll').value=cols.findIndex(c=>c[0]===k); draw();
+  const base=Number(el('jump').value);
+  if (!Number.isInteger(base) || base < 1 || base > ordered[0].seq.length) {
+    el('status').textContent='Enter a whole base number from 1 to '+ordered[0].seq.length;
+    return;
+  }
+  const index=cols.findIndex(c=>c[0]===base-1);
+  if (index < 0) return;
+  el('status').textContent='Reference base '+base;
+  el('scroll').value=index; draw();
 };
 el('jump').onkeydown = event => { if (event.key === 'Enter') el('go').click(); };
 function pan(event) {

@@ -1,10 +1,10 @@
-# Sequence Visualizer v1.2.0
+# Sequence Visualizer v1.3.0
 
 Compare up to five local Sanger chromatograms on a synchronized base axis. Inspect stored base calls and quality values, review agreement with a chosen reference, and overlay selected reads on a common intensity scale. All processing stays local; no account or upload is involved.
 
-[Watch the synthetic-data demo](../Images_GIFs_Videos/006_Sequence_Visualizer.mp4) · [Recording guide](../demo-tools/SequenceVisualizer-recording.md)
+[Watch the synthetic-data demo](../Images_GIFs_Videos/006_Sequence_Visualizer_v1.3.0.mp4) · [Recording guide](../demo-tools/SequenceVisualizer-recording.md)
 
-![Sequence Visualizer comparison](../Images_GIFs_Videos/006_Sequence_Visualizer.png)
+![Sequence Visualizer comparison](../Images_GIFs_Videos/006_Sequence_Visualizer_v1.3.0.png)
 
 ## Open the app and your reads
 
@@ -37,3 +37,7 @@ From the repository root on a Windows Sandbox build host:
 ```
 
 The app follows the shared pinned Electron toolchain and independent npm lock. Dependencies are installed inside the disposable build guest. The offline packaged check opens a synthetic two-read fixture and verifies its rendered panels, including after relocation of the extracted folder. See the [portable build manual](../build-tools/README.md).
+
+## Changes in 1.3.0
+
+Missing quality scores display as unavailable. A supplied nonempty quality array must have one integer score or null per call. Extra channels do not affect the scale. A rejected alignment or invalid jump preserves the current view.

@@ -59,17 +59,17 @@ Rename the recording, preview it with the playback controls, and save a short tr
 <div class="left-column-35" markdown="1">
 **Summary**
 
-**Compare up to five local Sanger chromatograms on a synchronized base axis.** Open AB1 files or a Peak Tracer review bundle, choose a reference, and inspect stored calls, quality labels and dye-channel signals. Pan together, jump to a base, change zoom or reorder panels.
+**Compare up to five local Sanger chromatograms on a synchronized base axis.** Open AB1 files or a Peak Tracer review bundle, choose a reference, and inspect stored calls, quality labels and dye-channel signals. Pan together, jump to a base, change zoom or reorder panels. If a comparison exceeds the alignment limit, the previous view stays visible.
 
 Align called sequences to compare corresponding positions, review quality and agreement tables, then overlay selected reads with one color per read and a shared intensity scale. The viewer works offline as a portable Windows ZIP or standalone HTML. It supports inspection without re-basecalling traces or claiming biological accuracy.
 </div>
 <div class="right-column-65" markdown="1">
 
-<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/006_Sequence_Visualizer.png" aria-label="Sequence Visualizer demonstration"><source src="Images_GIFs_Videos/006_Sequence_Visualizer.mp4" type="video/mp4"><a href="Images_GIFs_Videos/006_Sequence_Visualizer.mp4"><img src="Images_GIFs_Videos/006_Sequence_Visualizer.gif" alt="Sequence Visualizer synthetic chromatogram comparison demonstration"></a></video>
+<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/006_Sequence_Visualizer_v1.3.0.png" aria-label="Sequence Visualizer demonstration"><source src="Images_GIFs_Videos/006_Sequence_Visualizer_v1.3.0.mp4" type="video/mp4"><a href="Images_GIFs_Videos/006_Sequence_Visualizer_v1.3.0.mp4"><img src="Images_GIFs_Videos/006_Sequence_Visualizer_v1.3.0.gif" alt="Sequence Visualizer synthetic chromatogram comparison demonstration"></a></video>
 
 <div class="center-text" markdown="1">
 
-[Watch the MP4](Images_GIFs_Videos/006_Sequence_Visualizer.mp4) · [App instructions and input format](https://github.com/EdRey05/Electron_projects/tree/main/006_Sequence_Visualizer)
+[Watch the MP4](Images_GIFs_Videos/006_Sequence_Visualizer_v1.3.0.mp4) · [App instructions and input format](https://github.com/EdRey05/Electron_projects/tree/main/006_Sequence_Visualizer)
 
 </div>
 </div>
