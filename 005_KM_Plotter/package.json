@@ -1,6 +1,6 @@
 {
   "name": "km-plotter",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Desktop Kaplan-Meier plot generator. Reads clinical (and optional RNA) tab-separated files and produces Kaplan-Meier curves with confidence bands, at-risk tables and an Excel export.",
   "main": "electron/main.js",
@@ -14,7 +14,7 @@
     "package:win": "npm run build && electron-builder --config electron-builder.json --win portable --x64 --publish never",
     "package:portable": "npm run build && electron-builder --config electron-builder.json --win portable --x64 --publish never",
     "stage-python": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ../build-tools/Stage-LocalPython.ps1",
-    "test:python": "node scripts/test-python.js",
+    "test:python": "node scripts/test-python.js && node --test tests/figure-contract.cjs tests/worker-lifecycle.cjs",
     "test:e2e": "node scripts/run-e2e.js portable",
     "test:e2e:unpacked": "node scripts/run-e2e.js win-unpacked",
     "package:folder": "npm run build && electron-builder --config electron-builder.json --win dir --x64 --publish never",

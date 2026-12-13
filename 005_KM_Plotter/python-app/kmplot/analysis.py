@@ -86,6 +86,8 @@ def to_numeric_time(df: pd.DataFrame, time_column: str) -> pd.DataFrame:
 
 def _value_key(value: Any) -> str:
     """Stable string key for a raw dataset value (used for tag matching)."""
+    if isinstance(value, (bool, np.bool_)):
+        return "true" if value else "false"
     if isinstance(value, float) and np.isnan(value):
         return "__NA__"
     if isinstance(value, (int, float, np.integer, np.floating)) and np.isfinite(value) and float(value).is_integer():
@@ -158,7 +160,10 @@ def resolve_subgroup_values(
             if name in names:
                 raise AnalysisError("Group labels must be unique within each variable.")
             for previous_lo, previous_hi, previous_closed in intervals:
-                if max(lo, previous_lo) < min(hi, previous_hi) or (hi == previous_lo and include_hi) or (previous_hi == lo and previous_closed):
+                start = max(lo, previous_lo)
+                end = min(hi, previous_hi)
+                if start < end or (start == end and (start < hi or include_hi)
+                                   and (start < previous_hi or previous_closed)):
                     raise AnalysisError("Subgroup ranges overlap; choose disjoint boundaries.")
             intervals.append((lo, hi, include_hi))
             names.append(name)
@@ -257,6 +262,7 @@ def make_cohorts(
         combos = [c + (v,) for c in combos for v in values]
 
     cohorts: List[Tuple[str, pd.DataFrame]] = []
+    used_labels = set()
     for combo in combos:
         mask = pd.Series(True, index=work.index)
         for col, value in zip(label_columns, combo):
@@ -264,7 +270,11 @@ def make_cohorts(
         subset = work.loc[mask]
         if subset.empty:
             continue
-        cohorts.append((" | ".join(str(c) for c in combo), subset))
+        label = " | ".join(str(c) for c in combo)
+        if label in used_labels:
+            raise AnalysisError("Combined group names must be unique. Rename groups containing |.")
+        used_labels.add(label)
+        cohorts.append((label, subset))
     return cohorts
 
 
@@ -351,9 +361,10 @@ def run_analysis(
         "curves": [
             {
                 **f.to_dict(),
+                "id": f"curve-{index}",
                 "atRisk": _at_risk_for(f, ticks),
             }
-            for f in fits
+            for index, f in enumerate(fits)
         ],
         "ticks": ticks,
         "timeColumn": time_column,

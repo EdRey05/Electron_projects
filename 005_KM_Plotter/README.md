@@ -8,7 +8,7 @@ Display confidence bands, censor marks, a readable legend and an aligned number-
 
 ![KM Plotter](docs/screenshot.png)
 
-[Watch the v2.0.0 demo](../Images_GIFs_Videos/005_KM_Plotter.mp4): explore METABRIC clinical and RNA data, compare chart-guided groups and review exported figures and worksheets.
+[Watch the demo](../Images_GIFs_Videos/005_KM_Plotter_v2.1.0.mp4): explore METABRIC clinical and RNA data, compare chart-guided groups and review exported figures and worksheets.
 
 ## Using the workspace
 
@@ -73,3 +73,7 @@ npm run test:python
 - `lifelines` is used for independent validation, not shipped as a runtime requirement.
 
 Original reference: Eduardo Reyes Alvarez's `Streamlit_projects/003_KM_plotter` (V11). Estimator algorithms follow [lifelines](https://github.com/CamDavidsonPilon/lifelines) 0.27.8.
+
+## Changes in 2.1.0
+
+Clinical imports preserve literal # characters and leading zeros in identifiers. Headers are trimmed before type detection. Ambiguous headers, uneven clinical rows, overlapping point ranges and duplicate combined labels are rejected. TRUE and FALSE are categories. Zero survival no longer emits a logarithm warning.

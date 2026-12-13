@@ -190,4 +190,33 @@ class Contracts(unittest.TestCase):
         self.assertEqual(len(dataio.load_clinical(str(self.path))), 5)
 
 
+    def test_literal_hash_boolean_and_padded_ids(self):
+        for missing in [False, True]:
+            self.path.write_text("# metadata\n PATIENT_ID \tNOTE\tOS_MONTHS\tOS_STATUS\n001\tA#1\t5\tTRUE\n1\tB\t6\tFALSE\n" +
+                                 ("003\tC\t4\t\n" if missing else ""))
+            frame = dataio.load_clinical(str(self.path))
+            self.assertEqual(frame.PATIENT_ID.tolist()[:2], ["001","1"])
+            self.assertEqual(frame.NOTE.iloc[0], "A#1")
+            result = profile(dict(clinicalPath=str(self.path),column="OS_STATUS",role="event"))
+            self.assertEqual(len(result["values"]),2)
+            job = self.context(noEventValues=["false"], eventValues=["true"])
+            self.assertEqual(km_core.cmd_analyze(job)["result"]["nPatients"],2)
+            self.assertTrue(km_core.cmd_export(job)["base64"])
+
+    def test_duplicate_headers_and_invalid_width(self):
+        for text in ["PATIENT_ID\tX\t X \n1\ta\tb\n","PATIENT_ID\tX\n1\t2\t3\n"]:
+            self.path.write_text(text)
+            with self.assertRaises(ValueError):
+                dataio.load_clinical(str(self.path))
+
+    def test_point_overlaps_and_ambiguous_labels(self):
+        frame = pd.DataFrame({"x":[1,5,9]})
+        groups = [dict(lo=0,hi=10),dict(lo=5,hi=5,includeHi=True)]
+        for order in (groups,groups[::-1]):
+            with self.assertRaisesRegex(analysis.AnalysisError,"overlap"):
+                analysis.resolve_subgroup_values(frame,"x","ranges",order)
+        with self.assertRaisesRegex(analysis.AnalysisError,"unique"):
+            analysis.make_cohorts(pd.DataFrame({"x":["A | B","A"],"y":["C","B | C"]}),["x","y"],["x","y"])
+
+
 if __name__ == "__main__": unittest.main()

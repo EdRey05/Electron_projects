@@ -141,6 +141,7 @@ function check(name, cond, detail = "") {
     console.log(`FAILED — ${failures} check(s) did not pass`);
     process.exit(1);
   }
+  require("node:child_process").execFileSync(py, ["-I", "-B", path.join(ROOT, "tests", "test_v2_contract.py")], { stdio: "inherit" });
   console.log("ALL SMOKE TESTS PASSED");
 })().catch((e) => {
   console.error("\nERROR:", e.message);

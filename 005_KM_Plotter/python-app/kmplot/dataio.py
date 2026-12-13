@@ -38,9 +38,24 @@ PATIENT_ID = "PATIENT_ID"
 
 def _read_table(path: str, comment: Optional[str] = "#") -> pd.DataFrame:
     """Read a tab-separated table, tolerating a data-dictionary header block."""
-    sep = "\t"
-    df = pd.read_csv(path, sep=sep, comment=comment, encoding="utf-8-sig", engine="c", dtype={PATIENT_ID: "string"})
-    df.columns = [str(c).strip() for c in df.columns]
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        skip = 0
+        for line in handle:
+            if not line.strip() or (comment and line.lstrip().startswith(comment)):
+                skip += 1
+                continue
+            break
+        else:
+            raise ValueError("No table header found.")
+        headers = [c.strip() for c in next(csv.reader([line], delimiter="\t"))]
+        if len(headers) != len(set(headers)):
+            raise ValueError("Duplicate column headers after trimming spaces.")
+        if comment:
+            for row in csv.reader(handle, delimiter="\t", strict=True):
+                if row and len(row) != len(headers):
+                    raise ValueError("Clinical row has an unexpected number of fields: " + str(len(row)))
+    df = pd.read_csv(path, sep="\t", skiprows=skip, header=0, names=headers,
+                     encoding="utf-8-sig", dtype={PATIENT_ID: "string"})
     # Drop fully-empty columns produced by ragged rows.
     df = df.loc[:, [c for c in df.columns if not c.startswith("Unnamed:")]]
     return df
@@ -122,9 +137,9 @@ def _rna_metadata_cached(path, modified, size):
         raw_header = next(csv.reader(handle, delimiter="\t"))
     if len(set(c.strip() for c in raw_header)) != len(raw_header):
         raise ValueError("RNA column headers must be unique; duplicate patient or gene columns are ambiguous.")
-    columns = list(pd.read_csv(path, sep="\t", nrows=0, encoding="utf-8-sig").columns)
+    columns = [c.strip() for c in raw_header]
     if "Hugo_Symbol" in columns:
-        symbols = pd.read_csv(path, sep="\t", usecols=["Hugo_Symbol"], dtype=str, encoding="utf-8-sig")["Hugo_Symbol"]
+        symbols = pd.read_csv(path, sep="\t", header=0, names=columns, usecols=["Hugo_Symbol"], dtype=str, encoding="utf-8-sig")["Hugo_Symbol"]
         missing = int(symbols.isna().sum())
         present = symbols.dropna()
         ambiguous = sorted(set(present[present.duplicated(keep=False)]))
@@ -134,7 +149,7 @@ def _rna_metadata_cached(path, modified, size):
         return {"genes": sorted(set(present.tolist())), "patientIds": ids, "layout": "genes-as-rows",
                 "ambiguousGenes": ambiguous, "duplicateEntries": int(present.duplicated().sum()), "missingSymbols": missing}
     if PATIENT_ID in columns:
-        ids = pd.read_csv(path, sep="\t", usecols=[PATIENT_ID], dtype=str, encoding="utf-8-sig")
+        ids = pd.read_csv(path, sep="\t", header=0, names=columns, usecols=[PATIENT_ID], dtype=str, encoding="utf-8-sig")
         validate_ids(ids)
         return {"genes": sorted(c for c in columns if c != PATIENT_ID), "patientIds": ids[PATIENT_ID].tolist(), "layout": "patients-as-rows", "ambiguousGenes": [], "duplicateEntries": 0, "missingSymbols": 0}
     raise ValueError("RNA needs a Hugo_Symbol or PATIENT_ID column; its orientation must be explicit.")
@@ -153,11 +168,13 @@ def _selected_rna_cached(path, modified, size, genes):
     ambiguous = set(genes) & set(meta["ambiguousGenes"])
     if ambiguous:
         raise ValueError("Ambiguous RNA gene symbols have multiple rows: " + ", ".join(sorted(ambiguous)) + ". Resolve the duplicate rows or select another gene.")
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        columns = [c.strip() for c in next(csv.reader(handle, delimiter="\t"))]
     if meta["layout"] == "patients-as-rows":
-        return validate_ids(pd.read_csv(path, sep="\t", usecols=[PATIENT_ID, *genes], encoding="utf-8-sig", dtype={PATIENT_ID: "string"}))
+        return validate_ids(pd.read_csv(path, sep="\t", header=0, names=columns, usecols=[PATIENT_ID, *genes], encoding="utf-8-sig", dtype={PATIENT_ID: "string"}))
     parts = []
     found = set()
-    with pd.read_csv(path, sep="\t", chunksize=256, encoding="utf-8-sig") as reader:
+    with pd.read_csv(path, sep="\t", header=0, names=columns, chunksize=256, encoding="utf-8-sig") as reader:
         for chunk in reader:
             selected = chunk.loc[chunk["Hugo_Symbol"].isin(genes)]
             if not selected.empty:
@@ -203,9 +220,9 @@ def discover_options(clinical: pd.DataFrame) -> Dict[str, List[str]]:
 
 def is_numeric(series: pd.Series) -> bool:
     """True when the column can be treated as a number (NaNs allowed)."""
-    if pd.api.types.is_numeric_dtype(series):
-        return True
     if pd.api.types.is_bool_dtype(series):
+        return False
+    if pd.api.types.is_numeric_dtype(series):
         return True
     if pd.api.types.is_object_dtype(series):
         non_null = series.dropna()

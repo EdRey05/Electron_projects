@@ -114,18 +114,18 @@ Review the quality categories and the reference agreement table, then select bot
 
 **Explore time-to-event data with local Kaplan–Meier survival plots.** Load a clinical table, inspect follow-up histograms and status counts, and explicitly assign each status to an observed event, a censored observation or an exclusion. Review the whole cohort or compare groups defined by clinical categories, numeric measurements or optional RNA-expression data.
 
-Choose groups from visible distributions rather than guessing cutoffs. Clinical fields with a few distinct values offer category assignments with patient counts; continuous measurements and RNA genes offer signed ranges, editable boundaries and median or zero splits. Inspect included and excluded patients, event totals and per-curve median survival alongside the resulting figure.
+Choose groups from visible distributions. The app checks for overlapping ranges and ambiguous labels. Clinical fields with a few distinct values offer category assignments with patient counts; continuous measurements and RNA genes offer signed ranges, editable boundaries and median or zero splits. Inspect included and excluded patients, event totals and per-curve median survival alongside the resulting figure.
 
 Display confidence bands, censor marks, a readable legend and an aligned number-at-risk table. Export the same scientific figure as a high-resolution PNG or SVG, plus an Excel workbook containing event tables, survival estimates, confidence bounds and medians. Files stay local, and the portable Windows folder includes the runtimes needed to use the app without installing developer tools.
 
 </div>
 <div class="right-column-65" markdown="1">
 
-<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/005_KM_Plotter.gif" aria-label="KM Plotter recording"><source src="Images_GIFs_Videos/005_KM_Plotter.mp4" type="video/mp4"><a href="Images_GIFs_Videos/005_KM_Plotter.mp4"><img src="Images_GIFs_Videos/005_KM_Plotter.gif" alt="KM Plotter recording"></a></video>
+<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/005_KM_Plotter_v2.1.0.gif" aria-label="KM Plotter recording"><source src="Images_GIFs_Videos/005_KM_Plotter_v2.1.0.mp4" type="video/mp4"><a href="Images_GIFs_Videos/005_KM_Plotter_v2.1.0.mp4"><img src="Images_GIFs_Videos/005_KM_Plotter_v2.1.0.gif" alt="KM Plotter recording"></a></video>
 
 <div class="center-text" markdown="1">
 
-[Watch the MP4](Images_GIFs_Videos/005_KM_Plotter.mp4) · [App instructions and input format](https://github.com/EdRey05/Electron_projects/tree/main/005_KM_Plotter)
+[Watch the MP4](Images_GIFs_Videos/005_KM_Plotter_v2.1.0.mp4) · [App instructions and input format](https://github.com/EdRey05/Electron_projects/tree/main/005_KM_Plotter)
 
 </div>
 </div>

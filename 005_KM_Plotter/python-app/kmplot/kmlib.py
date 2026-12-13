@@ -115,7 +115,8 @@ def _bounds(
     """
     z = Z_975 if abs(alpha - 0.05) < 1e-12 else _norm_ppf(1 - alpha / 2)
     df = pd.DataFrame(index=survival.index)
-    v = np.log(survival.values)
+    with np.errstate(divide="ignore"):
+        v = np.log(survival.values)
     # lifelines uses cumulative_sq_.values[:, None] so the variance broadcasts
     # against the (n, 1) survival matrix.
     #

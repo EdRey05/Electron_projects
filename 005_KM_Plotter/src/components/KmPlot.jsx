@@ -25,7 +25,7 @@ export default function KmPlot({ curves, detail = 1, showCI = true, showAtRisk =
     <text data-figure="x-title" x={g.left + plotWidth / 2} y={g.axisTitleY} textAnchor="middle" fontSize="15">{timeColumn.endsWith("_MONTHS") ? "Time (Months)" : timeColumn}</text>
     <text transform={`translate(${g.left - 55} ${g.plotTop + plotHeight / 2}) rotate(-90)`} textAnchor="middle" fontSize="15">Probability</text>
     <g clipPath="url(#km-plot-clip)">
-      {series.map(s => <g key={s.curve.label}>
+      {series.map(s => <g key={s.curve.id ?? s.curve.label}>
         {showCI && <path d={bandPath(s.points, x, y)} fill={s.color} opacity=".16"/>}
         <path d={stepPath(s.points, x, y)} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round"/>
         {showCensors && censorMarks(s.curve, detail).map((c, i) => {
