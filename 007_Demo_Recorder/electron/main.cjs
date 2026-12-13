@@ -8,17 +8,18 @@ const ffmpeg=()=>path.join(app.isPackaged?process.resourcesPath:path.join(__dirn
 function emit(extra={}) {state={...state,...extra};if(win&&!win.isDestroyed())win.webContents.send('state',state);}
 function idle(){if(session||operation||state.phase==='countdown')throw Error('Finish the current recording or export first.');}
 function run(args){return new Promise((resolve,reject)=>{let output='';const p=spawn(ffmpeg(),args,{windowsHide:true});for(const stream of [p.stderr,p.stdout])stream.on('data',d=>{output=(output+d).slice(-12000);});p.on('error',reject);p.on('close',code=>code===0?resolve(output):reject(Error(output.slice(-1800)||'FFmpeg failed.')));});}
-async function sources(){const displays=screen.getAllDisplays();return (await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:320,height:180},fetchWindowIcons:false})).filter(s=>!s.name.startsWith('Demo Recorder')).map(s=>{const d=displays.find(d=>String(d.id)===s.display_id);const origin=d?screen.dipToScreenPoint({x:d.bounds.x,y:d.bounds.y}):null;return {id:s.id,name:s.name,thumbnail:s.thumbnail.toDataURL(),display:d?{x:origin.x,y:origin.y,width:Math.floor(d.size.width*d.scaleFactor/2)*2,height:Math.floor(d.size.height*d.scaleFactor/2)*2}:null};});}
+async function sources(){const displays=screen.getAllDisplays();return (await desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:320,height:180},fetchWindowIcons:false})).filter(s=>!s.name.startsWith('Demo Recorder')).map(s=>{const d=s.id.startsWith("screen:") && displays.find(d=>String(d.id)===s.display_id);const origin=d?screen.dipToScreenPoint({x:d.bounds.x,y:d.bounds.y}):null;return {id:s.id,name:s.name,thumbnail:s.thumbnail.toDataURL(),display:d?{x:origin.x,y:origin.y,width:Math.floor(d.size.width*d.scaleFactor/2)*2,height:Math.floor(d.size.height*d.scaleFactor/2)*2}:null};});}
 async function start(options){
   idle(); const src=(await sources()).find(s=>s.id===options.source);if(!src)throw Error('Choose an available screen or window.');
   const quality={small:{crf:'28',width:1280},balanced:{crf:'23',width:1920},sharp:{crf:'18',width:1920}}[options.quality];if(!quality)throw Error('Choose a quality preset.');
   if(options.region){if(!src.display)throw Error('Custom regions require a monitor source.');lib.region(options.region,src.display);}
   if(options.microphone && !(await microphones()).includes(options.microphone))throw Error('Microphone is no longer available.');
+  const windowInput=src.display ? null : lib.windowInput(src.id);
   const file=lib.reserve(root,options.name||('Recording '+new Date().toISOString().replace(/[:.]/g,'-')));
   const partial=path.join(root,'.partial-'+path.basename(file));
   let args=['-hide_banner','-y','-f','gdigrab','-framerate','30','-draw_mouse',options.cursor===false?'0':'1'];
   if(src.display){let r={x:0,y:0,...src.display};r.x=0;r.y=0;if(options.region)r=lib.region(options.region,src.display);args.push('-offset_x',String(src.display.x+r.x),'-offset_y',String(src.display.y+r.y),'-video_size',`${r.width}x${r.height}`,'-i','desktop');}
-  else {if(options.region){fs.unlinkSync(file);throw Error('Custom regions require a monitor source.');}args.push('-i','title='+src.name);}
+  else {if(options.region){fs.unlinkSync(file);throw Error('Custom regions require a monitor source.');}args.push('-i',windowInput);}
   if(options.microphone)args.push('-f','dshow','-i','audio='+options.microphone);
   args.push('-vf',`scale=w='min(${quality.width},iw)':h=-2:force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2`,'-c:v','libx264','-preset','veryfast','-crf',quality.crf,'-pix_fmt','yuv420p');
   if(options.microphone)args.push('-c:a','aac','-b:a','128k');
@@ -26,7 +27,7 @@ async function start(options){
   for(let i=3;i>0;i--){emit({countdown:i});await new Promise(r=>setTimeout(r,1000));}
   if(!win.isDestroyed())win.minimize();
   emit({phase:'recording',started:Date.now(),name:path.basename(file),countdown:null});
-  session=new RecordingSession({executable:ffmpeg(),args,file,run,notify:emit,finished:result=>{
+  session=new RecordingSession({checkSource:windowInput ? async()=> (await sources()).some(s=>s.id===src.id && s.name===src.name) : null,executable:ffmpeg(),args,file,run,notify:emit,finished:result=>{
     session=null;emit({phase:'idle',...result});
     if(closing){app.quit();return;}
     win.restore();win.show();win.focus();

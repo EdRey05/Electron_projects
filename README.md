@@ -9,15 +9,15 @@
 
 **Record Windows workflows as compact MP4 walkthroughs.** Choose a screen, window or region, include the cursor and optional microphone, and prepare with a countdown. Stop with a keyboard shortcut without bringing the recorder into your video. Choose Small, Balanced or Sharp text quality.
 
-Preview and manage recordings in a portable gallery, or trim a separate copy while preserving the original. Capture interruptions resume automatically and readable sections are joined into one video; protected administrator prompts are omitted. The offline Windows ZIP includes the recording engine and keeps files local.
+Preview and manage recordings in a portable gallery, or trim a separate copy while preserving the original. After an interruption, readable sections are joined automatically. Incomplete saves retain recovery files. Protected prompts stay private. The offline Windows ZIP includes the recording engine and keeps files local.
 </div>
 <div class="right-column-65" markdown="1">
 
-<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/007_Demo_Recorder.png" aria-label="Demo Recorder demonstration"><source src="Images_GIFs_Videos/007_Demo_Recorder.mp4" type="video/mp4"><a href="Images_GIFs_Videos/007_Demo_Recorder.mp4"><img src="Images_GIFs_Videos/007_Demo_Recorder.gif" alt="Demo Recorder capture and local gallery demonstration"></a></video>
+<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/007_Demo_Recorder_v1.0.0.png" aria-label="Demo Recorder demonstration"><source src="Images_GIFs_Videos/007_Demo_Recorder_v1.0.0.mp4" type="video/mp4"><a href="Images_GIFs_Videos/007_Demo_Recorder_v1.0.0.mp4"><img src="Images_GIFs_Videos/007_Demo_Recorder_v1.0.0.gif" alt="Demo Recorder capture and local gallery demonstration"></a></video>
 
 <div class="center-text" markdown="1">
 
-[Watch the MP4](Images_GIFs_Videos/007_Demo_Recorder.mp4) · [App instructions and source](https://github.com/EdRey05/Electron_projects/tree/main/007_Demo_Recorder)
+[Watch the MP4](Images_GIFs_Videos/007_Demo_Recorder_v1.0.0.mp4) · [App instructions and source](https://github.com/EdRey05/Electron_projects/tree/main/007_Demo_Recorder)
 
 </div>
 </div>

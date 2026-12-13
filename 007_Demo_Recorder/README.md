@@ -4,9 +4,9 @@ Record a local Windows workflow and keep the resulting MP4s in a portable galler
 
 Preview recordings, rename them, copy or move them to another folder, and send unwanted files to the Windows Recycle Bin. Trim the beginning and end into a separate MP4 while keeping the original. For larger edits, open the selected file in Explorer and use your preferred tools.
 
-[Watch the demonstration](../Images_GIFs_Videos/007_Demo_Recorder.mp4) · [Recording guide](../demo-tools/DemoRecorder-recording.md)
+[Watch the demonstration](../Images_GIFs_Videos/007_Demo_Recorder_v1.0.0.mp4) · [Recording guide](../demo-tools/DemoRecorder-recording.md)
 
-![Demo Recorder workspace](../Images_GIFs_Videos/007_Demo_Recorder.png)
+![Demo Recorder workspace](../Images_GIFs_Videos/007_Demo_Recorder_v1.0.0.png)
 
 ## Portable Windows ZIP
 
@@ -28,7 +28,7 @@ Preserve these folders when upgrading. Moving the complete extracted folder pres
 6. Start recording. After the countdown, work normally. Stop with **Ctrl + Shift + F9**, or restore the recorder and click **Stop & save**. If another program owns the shortcut, a warning appears.
 7. Wait for Saving to finish. The application returns and selects the new MP4.
 
-Window capture depends on the selected window's current title and Windows rendering. Keep it visible and unminimized; if its title changes, prefer a monitor or region. Protected video, secure desktops and elevated windows can be unavailable. Check your source for private information before recording. Administrator prompts and other temporary desktop interruptions are automatically retried for up to five minutes. The recorder stays minimized and resumes when the normal desktop returns. Protected-screen time is omitted; it is not recorded or bypassed. Stop still works while waiting. Captured pieces are joined into one MP4 without re-encoding. Abrupt power loss can leave a hidden `.session-` folder or `.partial-` file; preserve these for recovery before deleting them.
+Window capture uses the selected Windows handle and checks its identity again before retrying. Keep it visible and unminimized; if its title changes, prefer a monitor or region. Protected video, secure desktops and elevated windows can be unavailable. Check your source for private information before recording. Administrator prompts and other temporary desktop interruptions are automatically retried for up to five minutes. The recorder stays minimized and resumes when the normal desktop returns. Protected-screen time is omitted; it is not recorded or bypassed. Stop still works while waiting. Captured pieces are joined into one MP4 without re-encoding. Abrupt power loss can leave a hidden `.session-` folder or `.partial-` file; preserve these for recovery before deleting them.
 
 ## Review and share
 
@@ -41,3 +41,7 @@ Follow [the shared build manual](../build-tools/README.md). Build only this app 
 `npm run validate` checks the release contract, JavaScript syntax, filename safety, overwrite protection, gallery filtering and region bounds. The offline packaged smoke test exercises real desktop capture through the UI, shortcut stop, video playback, rename, trimming and path guards; the folder artifact is relocated to a path containing spaces. Microphone hardware and real multi-monitor configurations need user acceptance beyond Sandbox checks.
 
 FFmpeg is distributed as a separate executable with its upstream license and provenance under `resources/tools/`; see [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+## Changes in 1.0.0
+
+Leave the name blank for a unique automatic filename. The timer continues past 59 minutes. Partial saves keep the original parts and their order, with a warning in the status area. The .partial- prefix is reserved for temporary files.

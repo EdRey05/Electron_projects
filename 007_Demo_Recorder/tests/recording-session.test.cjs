@@ -62,3 +62,26 @@ test('failed remux preserves source fragments for manual recovery',async()=>{
     assert.equal(f.result.completed,null);assert.ok(fs.existsSync(f.children[0].output));assert.match(f.result.error,/Recovery files/);
   }finally{f.clean();}
 });
+
+test('partial recovery retains ordered originals and warns',async()=>{
+ const f=fixture();try{
+  const a=path.join(f.session.directory,'a.mp4'),b=path.join(f.session.directory,'b.mp4');
+  for(const p of [a,b])fs.writeFileSync(p,'mock');
+  f.session.parts=[a,b];
+  const run=f.session.run;
+  f.session.run=async args=>{if(args.includes(b))throw Error('busy');return run(args)};
+  await f.session.finalize();
+  assert.match(f.result.warning,/Incomplete/);
+  assert.ok(fs.existsSync(b));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(f.session.directory,'order.json'))),['a.mp4','b.mp4']);
+ }finally{f.clean()}
+});
+test('closed window does not launch a different capture',async()=>{
+ const f=fixture({checkSource:async()=>false});try{await f.session.launch();assert.equal(f.children.length,0);assert.ok(f.result.error)}finally{f.clean()}
+});
+test('reserved gallery prefix and distinct window handles',()=>{
+ const lib=require('../electron/library.cjs');
+ assert.throws(()=>lib.safeName('.partial-test'));
+ assert.equal(lib.windowInput('window:123:0'),'hwnd=123');
+ assert.throws(()=>lib.windowInput('screen:123:0'));
+});

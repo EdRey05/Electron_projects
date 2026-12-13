@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 function safeName(name) {
-  if (typeof name !== 'string' || !name.trim() || name.length > 150 || /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) throw Error('Choose a valid Windows filename.');
+  if (typeof name !== 'string' || !name.trim() || /^\.partial-/i.test(name) || name.length > 150 || /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) throw Error('Choose a valid Windows filename.');
   return name.toLowerCase().endsWith('.mp4') ? name : name + '.mp4';
 }
 function entry(root, name) {
@@ -22,3 +22,9 @@ function region(value, bounds) {
   return r;
 }
 module.exports={safeName,entry,list,reserve,region};
+
+module.exports.windowInput = id => {
+  const match = /^window:([1-9]\d*):\d+$/.exec(id);
+  if (!match) throw Error('Select a window with a valid handle.');
+  return 'hwnd=' + match[1];
+};

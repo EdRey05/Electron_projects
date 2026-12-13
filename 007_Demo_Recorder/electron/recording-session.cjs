@@ -6,8 +6,8 @@ const { spawn } = require('node:child_process');
 // Capture loss is not a Stop action. Keep independently readable fragments,
 // reacquire the normal desktop, then remux the pieces without re-encoding.
 class RecordingSession {
-  constructor({ executable, args, file, run, notify, finished, spawnProcess = spawn, retryMs = 1000, maxRetries = 300 }) {
-    Object.assign(this, { executable, args, file, run, notify, finished, spawnProcess, retryMs, maxRetries });
+  constructor({ executable, args, file, run, notify, finished, checkSource, spawnProcess = spawn, retryMs = 1000, maxRetries = 300 }) {
+    Object.assign(this, { executable, args, file, run, notify, finished, checkSource, spawnProcess, retryMs, maxRetries });
     this.directory = fs.mkdtempSync(path.join(path.dirname(file), '.session-'));
     this.parts = [];
     this.retries = 0;
@@ -18,7 +18,16 @@ class RecordingSession {
 
   start() { this.launch(); }
 
-  launch() {
+  async launch() {
+    if (this.checkSource) {
+      let available=false;
+      try { available=await this.checkSource(); } catch {}
+      if (this.requestedStop || this.finalizing) return;
+      if (!available) {
+        this.warning='Selected window changed or closed. Check the saved footage.';
+        return this.finalize();
+      }
+    }
     if (this.requestedStop) return this.finalize();
     const part = path.join(this.directory, randomUUID() + '.mp4');
     let log = '', sawFrames = false;
@@ -41,13 +50,13 @@ class RecordingSession {
       clearTimeout(this.killTimer);
       this.child = null;
       // A fragmented MP4 can survive a killed capture worker, unlike ordinary MP4.
-      if (fs.existsSync(part) && fs.statSync(part).size > 1000) this.parts.push(part);
+      if (fs.existsSync(part) && fs.statSync(part).size > 0) this.parts.push(part);
       else if (fs.existsSync(part)) fs.unlinkSync(part);
       if (this.requestedStop) return this.finalize();
       const fatal = /No space left|disk full|error writing|Error opening output|Error opening encoder|Cannot load|not recognized|ENOENT/i.test(log);
       if (fatal || ++this.retries > this.maxRetries) {
         this.warning = fatal ? 'Capture stopped because the recording engine could not continue.' : 'The screen did not return within five minutes. Available footage was saved.';
-        fs.writeFileSync(path.join(this.directory, 'capture-error.txt'), `Exit ${code}\n${log}`);
+        try { fs.writeFileSync(path.join(this.directory, 'capture-error.txt'), `Exit ${code}\n${log}`); } catch {}
         return this.finalize();
       }
       if (sawFrames || this.interruptions === 0) this.interruptions++;
@@ -74,9 +83,11 @@ class RecordingSession {
     const output = path.join(path.dirname(this.file), '.partial-' + path.basename(this.file));
     try {
       const valid = [];
+      fs.writeFileSync(path.join(this.directory,'order.json'),JSON.stringify(this.parts.map(p=>path.basename(p))));
+
       for (const part of this.parts) {
         try {
-          await this.run(['-v', 'error', '-i', part, '-t', '0', '-f', 'null', '-']);
+          await this.run(['-v', 'error', '-i', part, '-map','0:v:0','-frames:v','1','-abort_on','empty_output', '-f', 'null', '-']);
           valid.push(part);
         } catch { /* Retain invalid fragments in the session folder if none can be saved. */ }
       }
@@ -86,8 +97,14 @@ class RecordingSession {
       fs.writeFileSync(list, valid.map(p => `file '${path.basename(p)}'`).join('\n') + '\n');
       await this.run(['-hide_banner', '-y', '-f', 'concat', '-safe', '1', '-i', list,
         '-map', '0:v:0', '-map', '0:a?', '-c', 'copy', '-movflags', '+faststart', output]);
+      await this.run(['-v','error','-xerror','-i',output,'-map','0:v:0','-map','0:a?','-abort_on','empty_output','-f','null','-']);
       fs.renameSync(output, this.file);
-      fs.rmSync(this.directory, { recursive: true });
+      if (valid.length !== this.parts.length) {
+        this.warning = 'Incomplete recording. Original parts retained in ' + this.directory;
+      } else {
+        try { fs.rmSync(this.directory, {recursive:true}); }
+        catch { this.warning='Saved. Could not clean up '+this.directory; }
+      }
       this.finished({ completed: path.basename(this.file), interruptions: this.interruptions, warning: this.warning || null });
     } catch (error) {
       if (fs.existsSync(this.file) && fs.statSync(this.file).size === 0) fs.unlinkSync(this.file);
