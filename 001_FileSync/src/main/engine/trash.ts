@@ -1,6 +1,7 @@
 import {
   mkdir,
   readdir,
+  rmdir,
   rename,
   rm,
   stat,
@@ -79,6 +80,7 @@ export async function moveToTrash(opts: MoveToTrashOptions): Promise<MoveToTrash
 }
 
 export interface SweepTrashOptions {
+  jobId: string;
   sideRoot: string;
   retainDays: number;
   /** Override "now" for testing. */
@@ -128,7 +130,7 @@ export async function sweepTrash(opts: SweepTrashOptions): Promise<SweepTrashRes
 
   const jobs = await readdir(trashRoot, { withFileTypes: true });
   for (const jobEntry of jobs) {
-    if (!jobEntry.isDirectory()) continue;
+    if (jobEntry.name !== opts.jobId || !jobEntry.isDirectory()) continue;
     const jobDir = join(trashRoot, jobEntry.name);
     const runs = await readdir(jobDir, { withFileTypes: true });
     for (const runEntry of runs) {
@@ -146,7 +148,7 @@ export async function sweepTrash(opts: SweepTrashOptions): Promise<SweepTrashRes
     // Drop empty jobId folder.
     const remaining = await readdir(jobDir).catch(() => [] as string[]);
     if (remaining.length === 0) {
-      await rm(jobDir, { recursive: true, force: true }).catch(() => undefined);
+      await rmdir(jobDir).catch(() => undefined);
     }
   }
 

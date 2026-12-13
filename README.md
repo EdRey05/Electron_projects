@@ -335,20 +335,20 @@ Search an M13 read against 12 accession-linked references, distinguish vector an
 
 **Summary**
 
-**Compare, review and synchronize two folders locally.** FileSync v1.0.0 supports one-way mirroring in either direction and bidirectional synchronization. An expandable tree shows new, changed, missing and conflicting files before you run the plan. Choose actions for one file, a whole folder or everything: copy either way, keep both versions, remove or skip.
+**Compare, review and synchronize two folders locally.** FileSync v1.1.0 supports one-way mirroring in either direction and bidirectional synchronization. An expandable tree shows new, changed, missing and conflicting files before you run the plan. Choose actions for one file, a whole folder or everything: copy either way, keep both versions, remove or skip.
 
 Live Analyze counters show files, folders, discovered sizes and elapsed time. Four summary cards distinguish folder totals from pending changes. Run shows the current operation, path, completed actions and copy payload. The result check refreshes the table; a clean result turns the cards green with checkmarks. Saved jobs, per-side filters and history support recurring backups.
 
-Copied files are independently checked with SHA-256 before replacement. Optional local trash keeps old versions and removals for recovery; expired entries are cleaned during later runs. Analyze and the final result check compare size and modification time, so unchanged files are not checksum-audited. Extract the portable Windows folder and run its EXE, with no Node, npm or Python installation; settings and logs stay beside the app.
+Copied files are independently checked with SHA-256 before replacement. Optional local trash keeps old versions and removals for recovery; each job expires only its own entries. Analyze and the final result check compare size and modification time, so unchanged files are not checksum-audited. Extract the portable Windows folder and run its EXE, with no Node, npm or Python installation; settings and logs stay beside the app.
 
 </div>
 <div class="right-column-65" markdown="1">
 
-<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/001_FileSync.gif" aria-label="FileSync recording"><source src="Images_GIFs_Videos/001_FileSync.mp4" type="video/mp4"><a href="Images_GIFs_Videos/001_FileSync.mp4"><img src="Images_GIFs_Videos/001_FileSync.gif" alt="FileSync recording"></a></video>
+<video width="100%" controls autoplay loop muted playsinline preload="none" poster="Images_GIFs_Videos/001_FileSync_v1.1.0.gif" aria-label="FileSync recording"><source src="Images_GIFs_Videos/001_FileSync_v1.1.0.mp4" type="video/mp4"><a href="Images_GIFs_Videos/001_FileSync_v1.1.0.mp4"><img src="Images_GIFs_Videos/001_FileSync_v1.1.0.gif" alt="FileSync recording"></a></video>
 
 <div class="center-text" markdown="1">
 
-[Watch the MP4](Images_GIFs_Videos/001_FileSync.mp4) · [App instructions and source](https://github.com/EdRey05/Electron_projects/tree/main/001_FileSync)
+[Watch the MP4](Images_GIFs_Videos/001_FileSync_v1.1.0.mp4) · [App instructions and source](https://github.com/EdRey05/Electron_projects/tree/main/001_FileSync)
 
 </div>
 </div>

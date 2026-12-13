@@ -1,6 +1,6 @@
 {
   "name": "filesync",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Local folder comparison, verified file transfers, and bidirectional synchronization",
   "main": "out/main/index.js",

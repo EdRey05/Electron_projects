@@ -1,10 +1,10 @@
-# FileSync v1.0.0
+# FileSync v1.1.0
 
 FileSync compares and synchronizes two folders locally on Windows. Mirror in either direction or synchronize both ways, review an expandable file tree, and choose actions for individual files, whole folders or the entire plan. Copies receive independent SHA-256 verification before replacement. Live analysis counters, per-operation transfer progress, saved jobs, filters, history and recoverable local trash support recurring backups. The portable app includes its runtime; users do not install Node, npm or Python.
 
-![FileSync v1.0.0 demo](../Images_GIFs_Videos/001_FileSync.gif)
+![FileSync v1.1.0 demo](../Images_GIFs_Videos/001_FileSync_v1.1.0.gif)
 
-[Watch the 70-second demo](../Images_GIFs_Videos/001_FileSync.mp4) · [Try the synthetic folders](../demo-data/001_FileSync-inputs.zip)
+[Watch the 70-second demo](../Images_GIFs_Videos/001_FileSync_v1.1.0.mp4) · [Try the synthetic folders](../demo-data/001_FileSync-inputs.zip)
 
 The demo mirrors 1,000 text files per folder through nested batches: 700 unchanged, 300 copies/updates and 200 removals. Analyze is labeled at 1/6 playback speed; Run stays at normal speed. The GIF plays twice as fast as the video. These synthetic Sandbox timings are not an HDD benchmark.
 
@@ -52,7 +52,7 @@ Detected size/timestamp changes since Analyze prevent a destructive action and a
 
 In mirror mode the selected source wins when size differs or modification times differ by more than the two-second tolerance, even if the source is older. Equal size with timestamps within that tolerance is treated as unchanged without comparing contents.
 
-See [TRANSFER_AUDIT.md](TRANSFER_AUDIT.md) for findings, coverage and remaining boundaries. The v1.0.0 showcase uses disposable synthetic folders; its reproducible recipe is in [the recording guide](../demo-tools/FileSync-recording.md).
+See [TRANSFER_AUDIT.md](TRANSFER_AUDIT.md) for findings, coverage and remaining boundaries. The v1.1.0 showcase uses disposable synthetic folders; its reproducible recipe is in [the recording guide](../demo-tools/FileSync-recording.md).
 
 ## Portable builds and updates
 
@@ -87,3 +87,7 @@ The engine uses sql.js for the per-pair state database, with explicit disk flush
 | `tests/` | Unit and synthetic filesystem regression tests |
 
 The historical [development plan](PLAN.md) records earlier milestones; current release procedures are in the shared build manual.
+
+## Changes in 1.1.0
+
+A confirmed Sync records initially matching files and clears history for files missing on both sides. Run can therefore be available even with no copies pending. Conflicting filename capitalization stops analysis. Each job expires only its own trash. Keep the state database and any adjacent .journal together after interruption.

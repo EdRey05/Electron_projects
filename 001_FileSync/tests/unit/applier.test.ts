@@ -362,3 +362,24 @@ describe("applier — robustness", () => {
     expect(existsSync(join(b.root, TRASH_DIR_NAME))).toBe(false);
   });
 });
+
+it("seeds identical pairs and forgets confirmed double removals",async()=>{
+  const {unlinkSync,utimesSync}=await import("node:fs");
+  const {runnable}=await import("../../src/shared/runnable");
+  const a=freshJobDir(), b=freshJobDir(), pathA=join(a,"same"), pathB=join(b,"same");
+  const opts={jobId:"pair",sideA:a,sideB:b,stateDbPath:join(freshJobDir(),"state.sqlite")};
+  function create(p:string){writeFileSync(p,"data");utimesSync(p,1700000000,1700000000);}
+  async function confirm(){
+    const {plan}=await dryRun(opts);
+    plan.actions=plan.actions.filter(runnable);
+    expect(plan.actions.length).toBe(1);
+    expect((await apply({...opts,plan,trash:TRASH_DEFAULT})).errors).toHaveLength(0);
+  }
+  create(pathA);create(pathB);await confirm();
+  unlinkSync(pathA);
+  expect((await dryRun(opts)).plan.actions[0].kind).toBe("delete-b");
+  unlinkSync(pathB);await confirm();create(pathA);
+  expect((await dryRun(opts)).plan.actions[0].kind).toBe("copy-a-to-b");
+  create(join(b,"Same"));
+  await expect(dryRun(opts)).rejects.toThrow(/filename case/);
+});

@@ -164,6 +164,7 @@ export interface ConflictDetail {
 }
 
 export interface Action {
+  seedBaseline?: boolean;
   kind: ActionKind;
   path: string;
   /** Bytes to be transferred (for copies) or freed (for deletes). 0 for noop. */

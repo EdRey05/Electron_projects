@@ -81,7 +81,7 @@ describe("moveToTrash", () => {
 describe("sweepTrash", () => {
   it("returns 0/0 when no trash directory exists", async () => {
     const root = freshDir();
-    const r = await sweepTrash({ sideRoot: root, retainDays: 30 });
+    const r = await sweepTrash({ jobId:"job1", sideRoot: root, retainDays: 30 });
     expect(r).toEqual({ removedDirs: 0, freedBytes: 0 });
   });
 
@@ -102,7 +102,11 @@ describe("sweepTrash", () => {
     mkdirSync(fresh);
     writeFileSync(join(fresh, "b.txt"), "k");
 
-    const result = await sweepTrash({ sideRoot: root, retainDays: 30 });
+    const other = join(root, TRASH_DIR_NAME, "job2", "old");
+    mkdirSync(other,{recursive:true});
+    utimesSync(other,oldSec,oldSec);
+    const result = await sweepTrash({ jobId:"job1", sideRoot: root, retainDays: 30 });
+    expect(existsSync(other)).toBe(true);
     expect(result.removedDirs).toBe(1);
     expect(result.freedBytes).toBe(5);
     expect(existsSync(old)).toBe(false);
@@ -119,7 +123,7 @@ describe("sweepTrash", () => {
     const oldSec = Math.floor((Date.now() - 90 * 86400 * 1000) / 1000);
     utimesSync(old, oldSec, oldSec);
 
-    await sweepTrash({ sideRoot: root, retainDays: 30 });
+    await sweepTrash({ jobId:"job1", sideRoot: root, retainDays: 30 });
     expect(existsSync(trash)).toBe(false);
   });
 });

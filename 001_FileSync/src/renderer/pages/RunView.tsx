@@ -1,3 +1,4 @@
+import { runnable } from "@shared/runnable";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Action, ItemAction, Job } from "@shared/types";
 import type {
@@ -81,7 +82,7 @@ export function RunView({ job, onBack }: { job: Job; onBack(): void }) {
 
   async function applyPlan() {
     if (!dryRun || !effectivePlan) return;
-    const executionPlan = { ...effectivePlan, actions: effectivePlan.actions.filter(a => !["noop", "drop-from-state", "conflict"].includes(a.kind)) };
+    const executionPlan = { ...effectivePlan, actions: effectivePlan.actions.filter(runnable) };
     setPhase("applying");
     setError(null);
     setProgress({
@@ -141,7 +142,7 @@ export function RunView({ job, onBack }: { job: Job; onBack(): void }) {
 
   const actionable = effectivePlan
     ? effectivePlan.actions.filter(
-        (a) => a.kind !== "noop" && a.kind !== "drop-from-state" && a.kind !== "conflict",
+        runnable,
       ).length > 0
     : false;
 

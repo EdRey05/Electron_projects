@@ -80,7 +80,7 @@ export function registerIpcHandlers(): void {
         });
         db.flush();
       } finally {
-        db.close();
+        db.discard();
       }
 
       return { ...result, durationMs, sessionId, dbPath };
@@ -189,11 +189,11 @@ export function registerIpcHandlers(): void {
       const dbDir = join(app.getPath("userData"), "jobs");
       const stateDbPath = join(dbDir, `${jobId}.sqlite`);
       if (!existsSync(stateDbPath)) return { runs: [] };
-      const db = await openStateDb(stateDbPath);
+      const db = await openStateDb(stateDbPath,true);
       try {
         return { runs: listRunLogs(db, 200) };
       } finally {
-        db.close();
+        db.discard();
       }
     },
   );
@@ -207,11 +207,11 @@ export function registerIpcHandlers(): void {
       const dbDir = join(app.getPath("userData"), "jobs");
       const stateDbPath = join(dbDir, `${req.jobId}.sqlite`);
       if (!existsSync(stateDbPath)) return { actions: [] };
-      const db = await openStateDb(stateDbPath);
+      const db = await openStateDb(stateDbPath,true);
       try {
         return { actions: listRunActions(db, req.runId) };
       } finally {
-        db.close();
+        db.discard();
       }
     },
   );

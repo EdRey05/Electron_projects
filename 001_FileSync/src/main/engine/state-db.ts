@@ -1,5 +1,6 @@
 import initSqlJs, { type Database as SqlJsDatabase, type SqlJsStatic } from "sql.js";
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { appendFileSync, unlinkSync, existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { StateRecord } from "@shared/types";
 
@@ -61,14 +62,15 @@ export class StateDb {
     private readonly db: SqlJsDatabase,
   ) {}
 
-  static async open(path: string): Promise<StateDb> {
+  static async open(path: string, readOnly=false): Promise<StateDb> {
     const SQL = await loadSqlJs();
     mkdirSync(dirname(path), { recursive: true });
     const db = existsSync(path) ? new SQL.Database(readFileSync(path)) : new SQL.Database();
     db.exec("PRAGMA foreign_keys = ON;");
     const wrapper = new StateDb(path, db);
     wrapper.migrate();
-    wrapper.flush();
+    wrapper.recover();
+    if (!readOnly) wrapper.flush();
     return wrapper;
   }
 
@@ -97,11 +99,53 @@ export class StateDb {
     }
   }
 
+  // Only typed operations are persisted. A checkpoint ID prevents duplicate
+  // replay if the process exits between replacing the DB and clearing the journal.
+  private generation = "";
+  private pending: unknown[][] = [];
+  private count = 0;
+  private replaying = false;
+  record(...items: unknown[]): void {
+    if (!this.replaying) this.pending.push(items);
+  }
+  private recover(): void {
+    this.db.exec("CREATE TABLE IF NOT EXISTS checkpoint (id TEXT)");
+    this.generation = String(this.db.exec("SELECT id FROM checkpoint")[0]?.values[0]?.[0] ?? "");
+    if (!existsSync(this.path+".journal")) return;
+    const lines=readFileSync(this.path+".journal","utf8").split("\n");
+    lines.pop(); // incomplete trailing write
+    this.replaying = true;
+    for(const line of lines) {
+      const [id, operations] = JSON.parse(line);
+      if (!this.generation || id !== this.generation) continue;
+      for(const [op,p] of operations) {
+        if(op==="pair") upsertBothSides(this,p[0],p[1],p[2],p[3],p[4],p[5]);
+        else if(op==="drop") removeStatePath(this,p[0]);
+        else if(op==="log") insertRunAction(this,p[0],p[1],p[2],p[3],p[4],p[5]);
+        else throw Error("Invalid sync journal");
+      }
+    }
+    this.replaying=false;
+  }
+  checkpointAction(): void {
+    if (!this.pending.length) return;
+    appendFileSync(this.path+".journal",JSON.stringify([this.generation,this.pending])+"\n");
+    this.pending=[];
+    if (++this.count>=2048) this.flush();
+  }
+  discard(): void { this.db.close(); }
+
   flush(): void {
+    this.generation=randomUUID();
+    this.db.exec("DELETE FROM checkpoint");
+    this.db.run("INSERT INTO checkpoint VALUES (?)",[this.generation]);
     const data = this.db.export();
     const tmp = `${this.path}.tmp.${process.pid}.${Date.now()}`;
     writeFileSync(tmp, Buffer.from(data));
     renameSync(tmp, this.path);
+    this.count=0;
+    this.pending=[];
+    if(existsSync(this.path+".journal")) unlinkSync(this.path+".journal");
   }
 
   close(): void {
@@ -115,8 +159,8 @@ export class StateDb {
   }
 }
 
-export async function openStateDb(path: string): Promise<StateDb> {
-  return StateDb.open(path);
+export async function openStateDb(path: string, readOnly=false): Promise<StateDb> {
+  return StateDb.open(path,readOnly);
 }
 
 function execRun(db: SqlJsDatabase, sql: string, params: unknown[]): void {
@@ -212,6 +256,7 @@ export function loadStateMap(s: StateDb): Map<string, StateRecord> {
 
 export function removeStatePath(s: StateDb, path: string): void {
   execRun(s.raw(), "DELETE FROM state WHERE path = ?", [path]);
+  s.record("drop",[path]);
 }
 
 export function upsertBothSides(
@@ -235,6 +280,7 @@ export function upsertBothSides(
        last_synced_at = excluded.last_synced_at`,
     [path, aSize, aMtimeMs, bSize, bMtimeMs, syncedAt],
   );
+  s.record("pair",[path,aSize,aMtimeMs,bSize,bMtimeMs,syncedAt]);
 }
 
 // ---------- run_log / run_action ----------
@@ -317,6 +363,7 @@ export function insertRunAction(
     "INSERT INTO run_action (run_id, path, action, bytes, ok, message) VALUES (?, ?, ?, ?, ?, ?)",
     [runId, path, action, bytes, ok ? 1 : 0, message ?? null],
   );
+  s.record("log",[runId,path,action,bytes,ok,message]);
 }
 
 export function listRunLogs(s: StateDb, limit = 100): RunLogRow[] {

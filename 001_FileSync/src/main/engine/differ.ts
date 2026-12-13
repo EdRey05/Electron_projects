@@ -238,7 +238,8 @@ export function diff(input: DiffInput): DiffPlan {
             kind: "noop",
             path,
             bytes: 0,
-            reason: "first-sync: A and B already identical (size + mtime)",
+            seedBaseline: true,
+            reason: "Record matching files for future syncs",
           });
         } else if (a.mtimeMs >= b.mtimeMs) {
           pushAction(actions, summary, {

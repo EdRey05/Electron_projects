@@ -92,3 +92,19 @@ describe("state-db", () => {
     db.close();
   });
 });
+
+it("recovers actions across interruption and checkpoints without duplicates",async()=>{
+  const {upsertBothSides,removeStatePath,insertRunLog,insertRunAction,listRunActions}=await import("../../src/main/engine/state-db");
+  const db=await freshDb(), file=join(dirs[dirs.length-1],"state.sqlite");
+  const id=insertRunLog(db,1);db.flush();
+  upsertBothSides(db,"x",1,2,1,2,3);
+  insertRunAction(db,id,"x","copy-a-to-b",1,true);
+  db.checkpointAction();db.discard();
+  const next=await openStateDb(file);
+  expect(countState(next)).toBe(1);
+  removeStatePath(next,"x");next.checkpointAction();next.discard();
+  const final=await openStateDb(file);
+  expect(countState(final)).toBe(0);
+  expect(listRunActions(final,id)).toHaveLength(1);
+  final.close();
+});

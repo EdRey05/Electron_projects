@@ -74,7 +74,7 @@ function plannedBytes(plan: DiffPlan): number {
  *
  * Atomicity: each copy goes through copier.copyAtomic (.tmp + rename); each
  * delete uses trash when enabled (otherwise permanent unlink). State DB
- * is updated only after verified copies and flushed after each action.
+ * is updated only after verified copies and journaled between checkpoints.
  * This is not a transaction across the filesystem and DB; re-analyze after
  * interruptions rather than assuming the whole folder completed atomically.
  */
@@ -100,6 +100,7 @@ async function applyUnlocked(opts: ApplyOptions): Promise<ApplyResult> {
   // process's active copy. Each copy cleans up only its own temp on failure.
 
   const db = await openStateDb(opts.stateDbPath);
+  try {
   const runId = insertRunLog(db, startedAt);
   db.flush();
 
@@ -153,7 +154,7 @@ async function applyUnlocked(opts: ApplyOptions): Promise<ApplyResult> {
       insertRunAction(db, runId, action.path, action.kind, action.bytes, false, message);
     }
     doneActions++;
-    db.flush();
+    db.checkpointAction();
     emit(action.path, action.kind);
   }
 
@@ -162,10 +163,12 @@ async function applyUnlocked(opts: ApplyOptions): Promise<ApplyResult> {
     emit("", undefined, "trash-cleanup");
     const a = await sweepTrash({
       sideRoot: opts.sideA,
+      jobId: opts.jobId,
       retainDays: opts.trash.retainDays,
     });
     const b = await sweepTrash({
       sideRoot: opts.sideB,
+      jobId: opts.jobId,
       retainDays: opts.trash.retainDays,
     });
     trashSweep = {
@@ -187,7 +190,6 @@ async function applyUnlocked(opts: ApplyOptions): Promise<ApplyResult> {
     error: errors.length > 0 ? `${errors.length} action(s) failed` : null,
   });
   db.flush();
-  db.close();
   emit("", undefined, "complete");
 
   return {
@@ -203,6 +205,7 @@ async function applyUnlocked(opts: ApplyOptions): Promise<ApplyResult> {
     errors,
     trashSweep,
   };
+  } finally { db.discard(); }
 }
 
 async function runAction(
@@ -214,7 +217,7 @@ async function runAction(
 ): Promise<void> {
   fileInRoot(opts.sideA, action.path);
   fileInRoot(opts.sideB, action.path);
-  if (!["noop", "drop-from-state", "conflict"].includes(action.kind)) {
+  if (action.seedBaseline || !["noop", "conflict"].includes(action.kind)) {
     // Analyzed plans carry per-side metadata. Do not apply an old decision
     // over edits made while the user was reviewing it. No mtime tolerance:
     // this is a freshness guard, not the differ's equivalence heuristic.
@@ -235,7 +238,10 @@ async function runAction(
   }
   switch (action.kind) {
     case "noop":
-      return; // nothing to do; don't even log
+      if (action.seedBaseline && action.aExists && action.bExists) {
+        upsertBothSides(db,action.path,action.aSize!,action.aMtime!,action.bSize!,action.bMtime!,Date.now());
+      }
+      return;
 
     case "drop-from-state": {
       removeStatePath(db, action.path);

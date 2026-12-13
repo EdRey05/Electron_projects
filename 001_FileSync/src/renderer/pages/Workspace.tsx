@@ -1,3 +1,4 @@
+import { runnable } from "@shared/runnable";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { DiffPlan, ItemAction, OverrideMap, SyncDirection } from "@shared/types";
 import type {
@@ -152,10 +153,7 @@ export function Workspace({ onOpenJobs }: { onOpenJobs(): void }) {
   const actionable = useMemo(() => {
     if (!effectivePlan) return [];
     return effectivePlan.actions.filter(
-      (a) =>
-        a.kind !== "noop" &&
-        a.kind !== "drop-from-state" &&
-        a.kind !== "conflict",
+      runnable,
     );
   }, [effectivePlan]);
 

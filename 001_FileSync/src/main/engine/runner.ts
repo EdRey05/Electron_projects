@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { walk } from "./walker";
+import { walk, compileFilters, matchesFilters } from "./walker";
 import { diff } from "./differ";
 import { oneWayDiff } from "./oneway-diff";
 import { openStateDb, loadStateMap } from "./state-db";
@@ -116,6 +116,14 @@ export async function dryRun(opts: DryRunOptions): Promise<DryRunResult> {
       }),
     ]);
 
+    // Do not turn aliases into a copy and a delete on Windows.
+    const spelling = new Map<string,string>();
+    function checkCase(name:string) {
+      const key=name.toLowerCase(), previous=spelling.get(key);
+      if (previous && previous !== name) throw Error("Resolve conflicting filename case before syncing: "+previous+" / "+name);
+      spelling.set(key,name);
+    }
+    for (const side of [walkA,walkB]) for (const entry of side.entries) checkCase(entry.relPath);
     let plan: DiffPlan;
     let stateLoadedRows = 0;
 
@@ -123,12 +131,18 @@ export async function dryRun(opts: DryRunOptions): Promise<DryRunResult> {
       await phase("loading-state");
       let state: Map<string, StateRecord> = new Map();
       if (existsSync(opts.stateDbPath)) {
-        const db = await openStateDb(opts.stateDbPath);
+        const db = await openStateDb(opts.stateDbPath,true);
         try {
           state = loadStateMap(db);
+          const filters = compileFilters(opts.filters);
+          const sideFilters = compileFilters({include:[],exclude:[...(opts.filters?.excludeA??[]),...(opts.filters?.excludeB??[])]});
+          for (const key of state.keys()) {
+            if (!matchesFilters(key,filters) || !matchesFilters(key,sideFilters)) state.delete(key);
+            else checkCase(key);
+          }
           stateLoadedRows = state.size;
         } finally {
-          db.close();
+          db.discard();
         }
       }
       await phase("comparing");
